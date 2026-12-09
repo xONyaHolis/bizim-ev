@@ -16,10 +16,15 @@ function nextToast() {
 }
 
 // ───── Kamera ve çizim ─────
-function fitCamera() {
+let closeUp = false;
+function fitCamera(close=false) {
   const n = lot().n, w = cv.clientWidth, h = cv.clientHeight;
-  cam.z = Math.min(w / (n*TW*.8), h / (n*TH + 150));
+  closeUp = close;
+  cam.z = Math.min(w / (n*TW*.72), h / (n*TH + 150));
   cam.x = 0; cam.y = n*TH/2 - 45;
+  if (!close) return;
+  const r = rt(selected().id); cam.z = Math.max(cam.z, w/600);
+  if (r.x !== null) { const [px,py] = iso(r.x+.5, r.y+.5); cam.x = px; cam.y = py-40; }
 }
 const toScreen = (wx,wy) => [(wx-cam.x)*cam.z + cv.clientWidth/2, (wy-cam.y)*cam.z + cv.clientHeight/2];
 const toWorld = (sx,sy) => [(sx-cv.clientWidth/2)/cam.z + cam.x, (sy-cv.clientHeight/2)/cam.z + cam.y];
@@ -98,7 +103,7 @@ function render() {
   cx.fillStyle = sky; cx.fillRect(0,0,cv.width,cv.height);
   cx.setTransform(dpr*cam.z, 0, 0, dpr*cam.z, dpr*(w/2 - cam.x*cam.z), dpr*(h/2 - cam.y*cam.z));
   const L = lot(); drawRoom(L);
-  if (home()) for (const [k,x,y] of [['yatak',2.5,3.6],['mutfak',9,4],['salon',8,6.5],['banyo',2,6.6],['hobi',2,10]]) {
+  if (home()) for (const [k,x,y] of [['yatak',4,4.5],['mutfak',14,4.5],['salon',12,10],['banyo',3,9.5],['hobi',3,15]]) {
     const [px,py] = iso(x,y); cx.font = '700 13px system-ui'; cx.textAlign = 'center'; cx.fillStyle = '#00000040'; cx.fillText(ROOM_NAMES[k], px, py);
   }
 
@@ -192,12 +197,12 @@ $('family').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.dataset.i, m = G.sims[i];
   if (m.age === 'baby') return babyMenu(m);
-  if (G.sel === i && !m.away) { const [px,py] = iso(rt(m.id).x+.5, rt(m.id).y+.5); cam.x = px; cam.y = py-30; return; }
+  if (G.sel === i && !m.away) return fitCamera(true);
   G.sel = i; hud();
 };
 $('task').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.i !== undefined) { cancel(selected(), +b.dataset.i); hud(); } };
 $('speed').onclick = () => { G.speed = G.speed === 1 ? 3 : G.speed === 3 ? 0 : 1; hud(); };
-document.querySelector('.zoom').onclick = e => { const z = e.target.dataset.z; if (z === undefined) return; +z ? cam.z = clamp(cam.z*z, .3, 3) : fitCamera(); };
+document.querySelector('.zoom').onclick = e => { const z = e.target.dataset.z; if (z === undefined) return; +z ? cam.z = clamp(cam.z*z, .2, 3) : fitCamera(!closeUp); };
 
 // ───── Dokunma ─────
 const ptr = new Map(); let gesture = null;
@@ -211,7 +216,7 @@ cv.addEventListener('pointermove', e => {
   const p = local(e); ptr.set(e.pointerId, p);
   if (ptr.size === 2) {
     const [a,b] = [...ptr.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]);
-    if (gesture.dist) cam.z = clamp(cam.z * d/gesture.dist, .3, 3);
+    if (gesture.dist) cam.z = clamp(cam.z * d/gesture.dist, .2, 3);
     gesture.dist = d; gesture.moved = true; return;
   }
   if (Math.hypot(p[0]-gesture.start[0], p[1]-gesture.start[1]) > 8) gesture.moved = true;
@@ -376,7 +381,7 @@ function drawSheet() {
     T.textContent = `🛒 Mağaza · ${Math.floor(G.money)} 💰`;
     const tabs = `<div class="tabs">${SHOP_CATS.map(c => `<button class="${c===shopCat?'on':''}" data-cat="${c}">${c}</button>`).join('')}</div>`;
     if (shopCat === 'Yapı') {
-      const cost = G.size === 12 ? 1500 : G.size === 14 ? 3000 : 0;
+      const cost = G.size === 18 ? 1500 : G.size === 20 ? 3000 : 0;
       B.innerHTML = tabs + `<div class="label">Duvar rengi · 30💰</div><div class="dots">${WALLS.map(c => `<button class="${G.wall===c?'on':''}" style="background:${c}" data-wall="${c}"></button>`).join('')}</div>
         <div class="label">Zemin · 40💰 · önce oda seç</div><div class="opts">${Object.entries(ROOM_NAMES).map(([k,n]) => `<button class="${buildRoom===k?'on':''}" data-room="${k}">${n}</button>`).join('')}</div>
         <div class="dots">${FLOORS.map(c => `<button class="${G.floors[buildRoom]===c?'on':''}" style="background:${c}" data-floor="${c}"></button>`).join('')}</div>
@@ -426,7 +431,7 @@ function drawSheet() {
     T.textContent = '⚙️ Menü';
     B.innerHTML = `<button class="go" data-auto="1">🤖 Karakterler kendi başına davransın: ${G.auto?'Açık':'Kapalı'}</button>
       <button class="go" data-me="1">👤 Seçili karakter</button>
-      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar.<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
+      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• ◎ düğmesi: karaktere yaklaş / tüm evi gör.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar.<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
       <div class="item"><b>Telefona kur</b><br>iPhone: Safari'de Paylaş → "Ana Ekrana Ekle".<br>Android: Chrome menüsü → "Uygulamayı yükle".<br>Sonrasında internetsiz de açılır.</div>
       <button class="go" style="background:#8e3b46" data-reset="1">🗑️ Oyunu sıfırla</button>`;
   }
