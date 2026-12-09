@@ -9,33 +9,49 @@ let pets = {}, visitors = [];
 let uid = Date.now() % 1e6;
 
 function newGame(sims) {
-  G = {v:2, money:400, t:1440+8*60, speed:1, size:12, wall:'#f3d9df', floors:{...ROOM_FLOORS}, loc:'home', sims, couple:sims.slice(0,2).map(s=>s.id), sel:0, love:60,
+  G = {v:3, money:400, t:1440+8*60, speed:1, size:18, wall:'#f3d9df', floors:{...ROOM_FLOORS}, loc:'home', sims, couple:sims.slice(0,2).map(s=>s.id), sel:0, love:60,
     objects:startObjects(), rel:{}, pets:[], deco:[], quest:0, auto:true, preg:null, stats:{}, billDay:7, daily:{}};
   save();
 }
 function startObjects() {
-  return [['bed2',0,0],['wardrobe',3,0],['fridge',7,0],['stove',8,0],['counter',9,0],['table',8,2],['toilet',0,5],['sink',2,5],['shower',0,7],['sofa',7,8],['tv',7,10],['plant',11,5],['plant',0,8]]
+  return [['bed2',0,0],['wardrobe',5,0],['fridge',11,0],['stove',12,0],['counter',13,0],['table',12,3],['toilet',0,7],['sink',3,7],['shower',0,10],['sofa',11,11],['tv',11,14],['plant',17,7],['plant',0,12]]
     .map(([k,x,y]) => ({id:++uid,k,x,y,r:0}));
 }
-// Eski 8×8 kaydı odalı eve taşı: karakterler, hayvanlar ve süsler kalır
+// Eski kayıtları büyük eve taşı: karakterler, eşyalar ve süsler kalır
 function migrate() {
-  if (G.v === 2) return;
-  const base = startObjects(), have = {};
-  base.forEach(o => have[o.k] = (have[o.k]||0)+1);
-  let refund = 0;
-  for (const o of G.objects) { if (have[o.k]) have[o.k]--; else refund += o.k === 'crib' ? 0 : OBJECTS[o.k]?.price || 0; }
-  if (G.objects.some(o => o.k === 'crib')) base.push({id:++uid,k:'crib',x:4,y:0,r:0});
-  Object.assign(G, {v:2, size:12, objects:base, floors:{...ROOM_FLOORS}, wall:'#f3d9df', couple:G.sims.slice(0,2).map(s=>s.id), loc:'home', money:Math.min(G.money,400) + refund, preg:null});
+  if (G.v >= 3) return;
+  if (G.v !== 2) {           // 8×8 tek oda
+    const base = startObjects(), have = {};
+    base.forEach(o => have[o.k] = (have[o.k]||0)+1);
+    let refund = 0;
+    for (const o of G.objects) { if (have[o.k]) have[o.k]--; else refund += o.k === 'crib' ? 0 : OBJECTS[o.k]?.price || 0; }
+    if (G.objects.some(o => o.k === 'crib')) base.push({id:++uid,k:'crib',x:7,y:0,r:0});
+    Object.assign(G, {v:3, size:18, objects:base, floors:{...ROOM_FLOORS}, wall:'#f3d9df', couple:G.sims.slice(0,2).map(s=>s.id), loc:'home', money:Math.min(G.money,400) + refund, preg:null});
+    return;
+  }
+  // 12×12 odalı ev: her eşya kendi odasıyla birlikte kayar
+  for (const o of G.objects) {
+    if (o.y < 5 && o.x < 12) { if (o.x >= 6) o.x += 3; }
+    else if (o.x < 4 && o.y < 8) o.y += 2;
+    else if (o.x < 4 && o.y < 12) o.y += 4;
+    else { o.x += 6; o.y += o.y < 5 ? 0 : 2; if (o.x > 17 && G.size === 12) o.x -= 4; }
+  }
+  Object.assign(G, {v:3, size:G.size + 6, loc:'home'});
+  const placed = G.objects; G.objects = [];
+  for (const o of placed) {
+    if (!fits(o.k,o.x,o.y,o.r)) for (let j=G.size-1;j>=7;j--) { let i = G.size-1; while (i>=6 && !fits(o.k,i,j,o.r)) i--; if (i>=6) { o.x = i; o.y = j; break; } }
+    G.objects.push(o);
+  }
 }
 
 // ───── Odalar: yatak ve mutfak üstte; solda banyo ve hobi; kalanı salon ─────
-const roomOf = (i,j) => j < 5 && i < 12 ? (i < 6 ? 'yatak' : 'mutfak') : i < 4 && j < 8 ? 'banyo' : i < 4 && j < 12 ? 'hobi' : 'salon';
+const roomOf = (i,j) => j < 7 && i < 18 ? (i < 9 ? 'yatak' : 'mutfak') : i < 6 && j < 12 ? 'banyo' : i < 6 && j < 18 ? 'hobi' : 'salon';
 const WALL_SEGS = (() => {
   const a = [];
-  for (let x=0;x<12;x++) if (![4,8,9].includes(x)) a.push({x, y:5, h:true});
-  for (let x=0;x<4;x++) a.push({x, y:8, h:true});
-  for (let y=5;y<12;y++) if (y!==6 && y!==10) a.push({x:4, y, h:false});
-  for (let y=0;y<5;y++) if (y!==3) a.push({x:6, y, h:false});
+  for (let x=0;x<18;x++) if (![6,7,12,13].includes(x)) a.push({x, y:7, h:true});
+  for (let x=0;x<6;x++) a.push({x, y:12, h:true});
+  for (let y=7;y<18;y++) if (![9,14,15].includes(y)) a.push({x:6, y, h:false});
+  for (let y=0;y<7;y++) if (y!==3 && y!==4) a.push({x:9, y, h:false});
   return a;
 })();
 const WALL_SET = new Set(WALL_SEGS.map(w => (w.h?'h':'v') + w.x + ',' + w.y));
@@ -292,7 +308,7 @@ function tickPerson(s, dt, mins) {
   if (!r.act && r.queue.length) startTask(s, r);
   const t = r.act;
   if (t && !t.started) {
-    if (r.path.length) moveAlong(r, dt, 2.6 * Math.min(G.speed,3));
+    if (r.path.length) moveAlong(r, dt, 3.4 * Math.min(G.speed,3));
     if (!r.path.length) begin(s, r);
   } else if (t) {
     const step = Math.min(mins, t.dur - t.done); t.done += step;
