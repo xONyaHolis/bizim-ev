@@ -11,7 +11,7 @@ function toast(msg) {
 }
 function nextToast() {
   const m = toastQ.shift(); if (!m) { toastBusy = false; return; }
-  toastBusy = true; $('toast').textContent = m; $('toast').className = 'show';
+  toastBusy = true; sfx('pop'); $('toast').textContent = m; $('toast').className = 'show';
   setTimeout(() => { $('toast').className = ''; setTimeout(nextToast, 250); }, 2200);
 }
 
@@ -48,6 +48,7 @@ function drawRoom(L) {
       poly(cx, [iso(0,j,2.3), iso(0,j+1.2,2.3), iso(0,j+1.2,1), iso(0,j,1)], '#f6efe2');
       poly(cx, [iso(0,j+.1,2.2), iso(0,j+1.1,2.2), iso(0,j+1.1,1.1), iso(0,j+.1,1.1)], dark?'#1b2a52':'#9fd8ff');
     }
+    if (home()) drawWallItems(cx, now);
     line(cx, [iso(0,0,H), iso(n,0,H)], '#fff8', 3); line(cx, [iso(0,0,H), iso(0,n,H)], '#fff8', 3);
   }
   for (let i=0;i<n;i++) for (let j=0;j<n;j++)
@@ -190,7 +191,7 @@ function hud() {
   [...$('family').children].forEach((b,i) => { const m = mood(G.sims[i]); b.lastChild.style.background = m>60?'#4ee06a':m>35?'#ffd166':'#ff5a5a'; });
   $('needs').innerHTML = Object.entries(NEEDS).map(([k,[e,n]]) => { const v = s.needs[k]; return `<div class="need" title="${n}">${e}<div class="bar"><i style="width:${v}%;background:${v>55?'#4ee06a':v>25?'#ffd166':'#ff5a5a'}"></i></div></div>`; }).join('');
   const r = rt(s.id), tasks = [r.act, ...r.queue].filter(t => t && t.a !== 'faint');
-  const html = tasks.map((t,i) => `<button data-i="${i}">${taskName(t)} ✕</button>`).join('') + (s.away ? '<button>💼 İşte</button>' : '');
+  const html = tasks.map((t,i) => `<button data-i="${i}">${taskName(t)} ✕</button>`).join('') + (s.away ? '<button>💼 İşte</button>' : '') + (wishText(s) ? `<button style="background:#e8577add">${wishText(s)}</button>` : '');
   if ($('task').dataset.h !== html) { $('task').innerHTML = html; $('task').dataset.h = html; }
 }
 $('family').onclick = e => {
@@ -281,7 +282,8 @@ function objectMenu(o, sx, sy) {
   const list = def.acts.filter(id => !(ACTS[id].baby && !inCouple(s)) && !(ACTS[id].earn && s.age==='child'))
     .map(id => { const a = ACTS[id]; return [`${a.e} ${a.n}${a.cost?` · ${a.cost}💰`:''}`, () => a.open === 'tree' ? openScreen('tree') : a.open ? openScreen(a.open, s) : order(s, {type:'obj', a:id, obj:o.id})]; });
   if (def.crib) G.sims.filter(m=>m.age==='baby').forEach(b => Object.entries(BABY_ACTS).forEach(([id,a]) => list.push([`${a.e} ${a.n}`, () => order(s, {type:'baby', a:id, who:b.id})])));
-  if (home()) list.push(['✋ Taşı', () => startBuild(o.k, o)], [`💵 Sat · +${Math.round(def.price*.7)}💰`, () => sell(o)]);
+  if (def.acts.includes('sleep') && def.cap > 1 && inCouple(s) && partnerOf(s) && !partnerOf(s).away) list.unshift(['🌙 Birlikte uyu (sabah olsun)', () => sleepTogether(o)]);
+  if (editable()) list.push(['✋ Taşı', () => startBuild(o.k, o)], [`💵 Sat · +${Math.round(def.price*.7)}💰`, () => sell(o)]);
   if (list.length) menu(def.n, list, sx, sy);
 }
 function selfMenu(s, sx, sy) {
@@ -320,13 +322,14 @@ function babyMenu(b) {
 
 // ───── Eşya yerleştirme ─────
 function startBuild(k, existing) {
-  if (!home()) travel('home');
+  const place = existing ? G.loc : OBJECTS[k].cat === 'Bahçe' ? 'garden' : 'home';
+  if (G.loc !== place) travel(place);
   closeSheet(); closeMenu();
   if (existing) {
     if (walkers().some(s => rt(s.id).act?.obj === existing.id && rt(s.id).act.started)) return toast('Şu an biri kullanıyor');
     build = {k, x:existing.x, y:existing.y, r:existing.r, id:existing.id, moving:true};
   } else {
-    const [w,d] = dim({k,r:0}), n = G.size; let spot = null;
+    const [w,d] = dim({k,r:0}), n = lot().n; let spot = null;
     for (let i=n-w; i>=0 && !spot; i--) for (let j=n-d; j>=0; j--) if (fits(k,i,j,0)) { spot = [i,j]; break; }
     build = {k, x:spot?spot[0]:0, y:spot?spot[1]:0, r:0};
   }
@@ -336,20 +339,20 @@ function startBuild(k, existing) {
   toast('Haritaya dokun veya sürükle');
 }
 function moveBuild([sx,sy]) {
-  const [tx,ty] = tileAt(sx,sy), [w,d] = dim(build), n = G.size;
+  const [tx,ty] = tileAt(sx,sy), [w,d] = dim(build), n = lot().n;
   build.x = clamp(tx - Math.floor((w-1)/2), 0, n-w); build.y = clamp(ty - Math.floor((d-1)/2), 0, n-d);
 }
 function endBuild() { build = null; $('buildbar').style.display = 'none'; save(); }
 $('buildbar').onclick = e => {
   const a = e.target.closest('button')?.dataset.b; if (!a) return;
   if (a === 'no') return endBuild();
-  if (a === 'rot') { build.r = build.r ? 0 : 1; const [w,d] = dim(build); build.x = clamp(build.x,0,G.size-w); build.y = clamp(build.y,0,G.size-d); return; }
+  if (a === 'rot') { build.r = build.r ? 0 : 1; const [w,d] = dim(build); build.x = clamp(build.x,0,lot().n-w); build.y = clamp(build.y,0,lot().n-d); return; }
   if (!fits(build.k, build.x, build.y, build.r, build.id)) return toast('Buraya sığmıyor, kırmızı yer dolu');
-  if (build.moving) Object.assign(G.objects.find(o => o.id === build.id), {x:build.x, y:build.y, r:build.r});
+  if (build.moving) Object.assign(lot().objs.find(o => o.id === build.id), {x:build.x, y:build.y, r:build.r});
   else {
     const price = OBJECTS[build.k].price;
     if (G.money < price) return toast('Yeterli paran yok, işe gitme vakti 💼');
-    G.money -= price; G.objects.push({id:++uid, k:build.k, x:build.x, y:build.y, r:build.r}); toast(`${OBJECTS[build.k].n} alındı`);
+    G.money -= price; sfx('coin'); lot().objs.push({id:++uid, k:build.k, x:build.x, y:build.y, r:build.r}); toast(`${OBJECTS[build.k].n} alındı`);
   }
   unstick(); endBuild(); hud();
 };
@@ -363,7 +366,7 @@ function unstick() {
 function sell(o) {
   if (walkers().some(s => rt(s.id).act?.obj === o.id)) return toast('Şu an biri kullanıyor');
   if (OBJECTS[o.k].crib && G.sims.some(s => s.age==='baby')) return toast('Bebeğin beşiği satılamaz');
-  G.money += Math.round(OBJECTS[o.k].price*.7); G.objects.splice(G.objects.indexOf(o), 1); save(); toast('Satıldı');
+  G.money += Math.round(OBJECTS[o.k].price*.7); lot().objs.splice(lot().objs.indexOf(o), 1); save(); toast('Satıldı');
 }
 
 // ───── Paneller ─────
@@ -380,6 +383,7 @@ function drawSheet() {
   if (sheet === 'shop') {
     T.textContent = `🛒 Mağaza · ${Math.floor(G.money)} 💰`;
     const tabs = `<div class="tabs">${SHOP_CATS.map(c => `<button class="${c===shopCat?'on':''}" data-cat="${c}">${c}</button>`).join('')}</div>`;
+    if (shopCat === 'Duvar') { B.innerHTML = tabs + wallShop(); return; }
     if (shopCat === 'Yapı') {
       const cost = G.size === 18 ? 1500 : G.size === 20 ? 3000 : 0;
       B.innerHTML = tabs + `<div class="label">Duvar rengi · 30💰</div><div class="dots">${WALLS.map(c => `<button class="${G.wall===c?'on':''}" style="background:${c}" data-wall="${c}"></button>`).join('')}</div>
@@ -408,7 +412,7 @@ function drawSheet() {
       <button class="go" style="background:#ffffff1f" data-job="">İstifa et</button>`;
   } else if (sheet === 'map') {
     T.textContent = '🗺️ Mahalle';
-    B.innerHTML = `<div class="grid"><button class="${G.loc==='home'?'on':''}" data-go="home"><big>🏡</big>Evimiz</button><button class="${G.loc==='park'?'on':''}" data-go="park"><big>🌳</big>Park</button><button class="${G.loc==='cafe'?'on':''}" data-go="cafe"><big>☕</big>Kafe</button></div>
+    B.innerHTML = `<div class="grid"><button class="${G.loc==='home'?'on':''}" data-go="home"><big>🏡</big>Evimiz</button><button class="${G.loc==='garden'?'on':''}" data-go="garden"><big>🌷</big>Bahçem</button><button class="${G.loc==='park'?'on':''}" data-go="park"><big>🌳</big>Park</button><button class="${G.loc==='cafe'?'on':''}" data-go="cafe"><big>☕</big>Kafe</button></div>
       <div class="item"><b>🐾 Hayvan barınağı</b><div class="opts"><button class="${petForm.type==='cat'?'on':''}" data-pt="cat">🐱 Kedi · 150💰</button><button class="${petForm.type==='dog'?'on':''}" data-pt="dog">🐶 Köpek · 200💰</button></div>
       <div class="dots">${['#e8963c','#2f2b2b','#f4f1ea','#9a9ca3','#a0673d','#e8cfa0'].map(c => `<button class="${petForm.color===c?'on':''}" style="background:${c}" data-pc="${c}"></button>`).join('')}</div>
       <input id="petName" maxlength="12" placeholder="Adı ne olsun?" value="${esc(petForm.name||'')}"><button class="go" data-adopt="1">Sahiplen</button></div>`;
@@ -429,7 +433,10 @@ function drawSheet() {
       <button class="go" data-look="1">👗 Görünüşü değiştir</button>`;
   } else {
     T.textContent = '⚙️ Menü';
-    B.innerHTML = `<button class="go" data-auto="1">🤖 Karakterler kendi başına davransın: ${G.auto?'Açık':'Kapalı'}</button>
+    B.innerHTML = `<button class="go" data-sound="1">${soundOn?'🔊 Ses ve müzik: Açık':'🔇 Ses ve müzik: Kapalı'}</button>
+      <button class="go" data-party="bday">🎂 Parti ver · 40💰</button>
+      <button class="go" data-party="ny">🎆 Yılbaşını kutla</button>
+      <button class="go" data-auto="1">🤖 Karakterler kendi başına davransın: ${G.auto?'Açık':'Kapalı'}</button>
       <button class="go" data-me="1">👤 Seçili karakter</button>
       <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• ◎ düğmesi: karaktere yaklaş / tüm evi gör.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar.<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
       <div class="item"><b>Telefona kur</b><br>iPhone: Safari'de Paylaş → "Ana Ekrana Ekle".<br>Android: Chrome menüsü → "Uygulamayı yükle".<br>Sonrasında internetsiz de açılır.</div>
@@ -442,6 +449,11 @@ $('sheetBody').onclick = e => {
   const pay = c => { if (G.money < c) { toast('Yeterli paran yok'); return false; } G.money -= c; return true; };
   if (d.cat) shopCat = d.cat;
   else if (d.buy) return startBuild(d.buy);
+  else if (d.photo) return pickPhoto();
+  else if (d.wbuy) { const p = WALL[d.wbuy][2]; if (G.money < p) return toast('Yeterli paran yok'); if (addWallItem(d.wbuy)) { G.money -= p; sfx('coin'); toast(WALL[d.wbuy][1]+' duvara asıldı'); if (!home()) travel('home'); } }
+  else if (d.wsell) removeWallItem(+d.wsell);
+  else if (d.sound) toggleSound();
+  else if (d.party) return party(d.party);
   else if (d.tree) { closeSheet(); return openScreen('tree'); }
   else if (d.wall) { if (d.wall !== G.wall && pay(30)) G.wall = d.wall; }
   else if (d.room) buildRoom = d.room;
@@ -460,7 +472,7 @@ $('sheetBody').onclick = e => {
   else if (d.look) { closeSheet(); return openScreen('creator', s); }
   else if (d.reset) {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar dokun, her şey silinecek'; return; }
-    localStorage.removeItem(SAVE); G = null; location.reload(); return;
+    localStorage.removeItem(SAVE); localStorage.removeItem(PHOTO_KEY); G = null; location.reload(); return;
   }
   save(); hud(); drawSheet(); $('sheetBody').scrollTop = y;
 };
@@ -577,30 +589,6 @@ function treeScreen() {
     draw(); save();
   };
   $('ok').onclick = () => { hideFull(); checkQuest(); };
-}
-
-// Mesai oyunu: sırayı aklında tut
-function shiftGame(s) {
-  const j = JOBS[s.job.id]; let round = 0, correct = 0, seq = [], i = 0, locked = true;
-  const me = ++screenAnim;
-  showFull(`<h2>${j.e} ${j.titles[s.job.level]}</h2><div id="info"></div><div id="seq" style="font-size:36px;min-height:96px"></div><div class="grid" id="keys">${j.items.map(x => `<button style="font-size:34px">${x}</button>`).join('')}</div><button id="no">Oyunu bırak, normal çalış</button>`);
-  const later = (f,ms) => setTimeout(() => { if (me === screenAnim) f(); }, ms);
-  const end = () => { hideFull(); goWork(s, correct/5*.6); toast(`Mesaide ${correct}/5 doğru`); };
-  function next() {
-    if (round === 5) return end();
-    round++; i = 0; locked = true;
-    seq = Array.from({length: Math.min(6, 2 + Math.ceil(round/2) + (s.job.level>1?1:0))}, () => rnd(j.items));
-    $('info').textContent = `Sipariş ${round}/5 · aklında tut`; $('seq').textContent = seq.join(' ');
-    later(() => { locked = false; $('seq').textContent = '❔ '.repeat(seq.length); $('info').textContent = `Sipariş ${round}/5 · aynı sırayla dokun`; }, 1400 + seq.length*450);
-  }
-  $('keys').onclick = e => {
-    if (locked || e.target.tagName !== 'BUTTON') return;
-    if (e.target.textContent !== seq[i]) { locked = true; $('info').textContent = 'Karıştı 😅 doğrusu:'; $('seq').textContent = seq.join(' '); return later(next, 1200); }
-    i++; $('seq').textContent = [...seq.slice(0,i), ...Array(seq.length-i).fill('❔')].join(' ');
-    if (i === seq.length) { correct++; locked = true; $('info').textContent = 'Harika! ✨'; later(next, 700); }
-  };
-  $('no').onclick = end;
-  next();
 }
 
 // ───── Açılış ─────
