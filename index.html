@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bizim Ev</title>
+<meta name="theme-color" content="#243b55">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bizim Ev">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <span class="chip">💰 <b id="money"></b></span>
+      <span class="chip" id="clock"></span>
+      <button id="speed" class="chip">▶️ 1x</button>
+    </div>
+    <div id="family"></div>
+    <div id="needs"></div>
+  </header>
+  <main>
+    <canvas id="world"></canvas>
+    <div id="task"></div>
+    <div class="zoom"><button data-z="1.25">＋</button><button data-z="0.8">－</button><button data-z="0">◎</button></div>
+    <div id="menu"></div>
+    <div id="buildbar"></div>
+  </main>
+  <nav>
+    <button data-p="shop">🛒<small>Satın al</small></button>
+    <button data-p="work">💼<small>İş</small></button>
+    <button data-p="map">🗺️<small>Mahalle</small></button>
+    <button data-p="people">💞<small>İlişkiler</small></button>
+    <button data-p="quests">🎯<small>Hedefler</small></button>
+    <button data-p="more">⚙️<small>Menü</small></button>
+  </nav>
+</div>
+<div id="sheet"><div class="card"><div class="head"><b id="sheetTitle"></b><button id="sheetClose">✕</button></div><div id="sheetBody"></div></div></div>
+<div id="full"></div>
+<div id="toast"></div>
+<script src="data.js"></script>
+<script src="draw.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
