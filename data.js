@@ -24,6 +24,7 @@ const SKILLS = {cook:'🍳 Yemek', charisma:'🗣️ Karizma', logic:'🧠 Mant�
 // ───── Eşya etkinlikleri: dur = oyun dakikası ─────
 const A = (n,e,dur,fx,o={}) => Object.assign({n,e,dur,fx}, o);
 const ACTS = {
+  bread:A('Ekmek peynir (bedava)','🍞',20,{hunger:22}),
   snack:A('Atıştır','🥪',20,{hunger:28},{cost:5}),
   cook:A('Yemek pişir','🍳',50,{hunger:60,fun:6},{cost:15,skill:['cook',20]}),
   feast:A('Aile sofrası kur','🍲',80,{},{cost:50,skill:['cook',35],feast:true,min:2}),
@@ -31,7 +32,7 @@ const ACTS = {
   eat:A('Masada ye','🍽️',30,{hunger:35,social:8},{cost:8,pose:'sit'}),
   sleep:A('Uyu','😴',480,{energy:110},{pose:'lie',until:'energy'}),
   nap:A('Kestir','💤',90,{energy:30},{pose:'lie'}),
-  baby:A('Bebek yap','👶',60,{fun:25,social:30},{pose:'lie',baby:true}),
+  baby:A('Bebek yap','👶',24,{fun:25,social:30},{pose:'lie',baby:true}),
   toilet:A('Tuvaleti kullan','🚽',10,{bladder:100},{pose:'sit'}),
   shower:A('Duş al','🚿',20,{hygiene:90},{pose:'in'}),
   bath:A('Köpük banyosu','🛁',45,{hygiene:100,fun:22,energy:5},{pose:'sit'}),
@@ -63,7 +64,8 @@ const ACTS = {
 };
 const BABY_ACTS = {
   feed:A('Biberon ver','🍼',15,{hunger:70},{cost:4}), diaper:A('Altını değiştir','🧷',10,{hygiene:100}),
-  love:A('Kucakla sev','🤗',15,{fun:50,social:50}), lull:A('Ninni söyle','🎶',20,{energy:70})
+  love:A('Kucakla sev','🤗',15,{fun:50,social:50}), lull:A('Ninni söyle','🎶',20,{energy:70}),
+  play:A('Oyuncakla oyna','🧸',20,{fun:70,social:30,energy:-10}), bathe:A('Banyo yaptır','🛁',20,{hygiene:100,fun:15})
 };
 
 // ───── Eşya kataloğu ─────
@@ -77,7 +79,7 @@ const OBJECTS = {
   bed2:O('Yatak','Çift kişilik yatak',350,2,2,bed(2,'#c1566b',.65),['sleep','nap','baby'],{seat:[1,.75,.5],cap:2}),
   bed3:O('Yatak','Lüks yatak',900,2,2,bed(2,'#7b4bd1',.7),['sleep','nap','baby'],{seat:[1,.75,.5],cap:2,boost:1.35}),
   crib:O('Yatak','Beşik',150,1,1,[[.1,.1,0,.8,.8,.2,'#e8c39e'],[.1,.1,.2,.8,.08,.4,'#fff'],[.1,.1,.2,.08,.8,.4,'#fff'],[.82,.1,.2,.08,.8,.4,'#fff'],[.18,.18,.2,.64,.64,.08,'#bfe3ff'],[.1,.82,.2,.8,.08,.4,'#fff']],[],{crib:true}),
-  fridge:O('Mutfak','Buzdolabı',250,1,1,[[.08,.08,0,.84,.84,1.5,'#dfe5ea'],[.14,.92,.9,.06,.03,.4,'#8a929a'],[.14,.92,.25,.06,.03,.45,'#8a929a']],['snack','coffee']),
+  fridge:O('Mutfak','Buzdolabı',250,1,1,[[.08,.08,0,.84,.84,1.5,'#dfe5ea'],[.14,.92,.9,.06,.03,.4,'#8a929a'],[.14,.92,.25,.06,.03,.45,'#8a929a']],['bread','snack','coffee']),
   stove:O('Mutfak','Ocak ve fırın',280,1,1,[[.05,.05,0,.9,.9,.7,'#c9ced4'],[.12,.12,.7,.76,.76,.04,'#333'],[.2,.2,.74,.2,.2,.02,'#e8553e'],[.6,.55,.74,.2,.2,.02,'#e8553e'],[.2,.95,.15,.6,.02,.35,'#444']],['cook','feast','coffee']),
   counter:O('Mutfak','Tezgâh',90,1,1,[[.05,.05,0,.9,.9,.68,'#e6d3b3'],[0,0,.68,1,1,.08,'#7a5c44']],['snack','coffee']),
   table:O('Mutfak','Yemek masası',160,2,1,[...legs(2,1,.6,'#6e4a30'),[0,0,.6,2,1,.09,'#a8744c'],[.4,.35,.69,.25,.25,.06,'#fff'],[1.3,.35,.69,.25,.25,.06,'#fff']],['eat'],{seat:[1,1.1,.2],cap:2}),
@@ -173,6 +175,7 @@ const SOCIAL = {
   kiss:S_('Öp','😘',10,8,{social:30,fun:25},[['Bir öpücük borcun var.','Faiziyle ödüyorum 😘','Bir tane daha alayım.','Sınır yok ❤️'],['Dudağında bir şey kalmış.','Ne kalmış?','Benim öpücüğüm.','Al o zaman 😚']],{spouse:true}),
   dance:S_('Birlikte dans et','💃',30,9,{social:35,fun:35,energy:-8},[['Bu şarkı bizim.','Ayağıma basma ama!','Söz veremem 😅','Olsun, yaklaş.']],{spouse:true}),
   movie:S_('Film gecesi yap','🍿',90,12,{social:45,fun:50},[['Hangi filmi açalım?','Sen seç, ben sana sarılayım.','Yine uyuyacaksın.','Omzunda uyumak serbest mi? 🥱']],{spouse:true}),
+  deep:S_('Derin sohbet','🌙',45,14,{social:50,fun:25},[],{spouse:true}),
   play:S_('Oyun oyna','🧸',30,8,{social:30,fun:35},[['Saklambaç oynayalım mı?','Evet! Ben saklanıyorum!','Bir, iki, üç...','Bulamazsın ki 🙈']],{kid:true}),
   teach:S_('Ders çalıştır','📚',45,5,{social:15,fun:-6},[['İki kere üç?','Altı!','Aferin sana!','Dondurma hak ettim mi? 🍦']],{kid:true,teach:true})
 };
@@ -186,12 +189,36 @@ const FLIRTY = [
   ['Yorgan çok geniş, üşüyorum.','Isıtıcı açayım mı?','Ben sıcaklığı senden alırım.','Bu gece uyku yok anlaşılan 😏']
 ];
 
+// Eşler arası derin sohbet: sırayla söylenir
+const DEEP = [
+  ['Seni ilk gördüğüm anı hatırlıyor musun?','Nasıl unuturum.','O an içimden "işte bu" dedim.','Ben de gözümü alamamıştım.','İyi ki o gün oradaymışım.','İyi ki hayatımdasın.','Seninle her yer ev.','Seni çok seviyorum 🤍'],
+  ['On yıl sonra bizi hayal et.','Aynı koltuk, biraz daha kırışık.','Yine aynı şeye gülüyoruz.','Çocuklar bize "yine mi" diyor.','Ben yine sana bakıp kalıyorum.','Ben de yine kızarıyorum.','Anlaştık o zaman, hep beraber.','Hep. 🤍'],
+  ['Seni en çok ne korkutuyor?','Bir gün sıradanlaşmak.','Seninle sıradan bir gün bile güzel.','Peki ya sen?','Sana yeterince söyleyememek.','Neyi?','Ne kadar şanslı olduğumu.','Gel buraya, ağlatacaksın beni 🥹'],
+  ['Bana kızdığında bile seviyor musun?','O zaman daha çok.','Nasıl yani?','Kızıyorsam, umursuyorum demek.','Bu güzel cevaptı.','Çalıştım biraz.','Yalancı 😄','Tamam, içimden geldi.'],
+  ['Bu hayatta iyi ki dediğin ne?','Tek bir şey mi?','Tek.','Sen.','...','Neden sustun?','Cevabın çok güzeldi.','Sorunun cevabı belliydi zaten 🤍']
+];
+// Bebek yaparken
+const BABY_TALK = [
+  ['Çok güzelsin...','Sen de çok yakışıklısın 😳','Seksiliğin başımı döndürüyor.','Konuşma, yaklaş 😏','Işığı kapatayım mı?','Kapat... ama sen gitme 🔥'],
+  ['Gözlerimi senden alamıyorum.','Alma zaten 😏','Çok seksisin.','Terbiyesiz... devam et.','Bu gece uyumak yok.','Söz mü? 🔥'],
+  ['Kokun aklımı alıyor.','Daha yakından kokla o zaman.','Seni çok istiyorum.','Ben de seni 😘','Minik bir sen olsa...','Hadi o zaman, hayal kalmasın 💕'],
+  ['Dünyanın en güzel kadını.','Bir de en şanslısı.','Dudakların...','Sadece bakacak mısın? 😏','Asla.','Kapıyı kilitledin mi? 🙈']
+];
+const BABY_LINES = {
+  feed:[['Acıktı mı benim minnoşum?','Aguu! 🍼'],['Hap hap, aferin sana.','Mmm...']],
+  diaper:[['Bu koku da ne böyle?','Hihi 😇'],['Tertemiz oldun işte.','Aguu!']],
+  love:[['Gel kucağıma güzelim.','Ihı ❤️'],['Dünyanın en tatlısı sensin.','Agu agu!']],
+  lull:[['Dandini dandini dastana...','Hhh... 😴'],['Uyu da büyü bebeğim.','Zzz...']],
+  play:[['Cee-e!','Kikiki! 😆'],['Ayıcık geldi, bak!','Aguuu! 🧸']],
+  bathe:[['Su ılık, korkma.','Şıp şıp! 🛁'],['Köpükten sakal yaptım sana.','Hihi!']]
+};
+
 // ───── Hedefler ─────
 const Q = (t,reward,test) => ({t,reward,test});
 const QUESTS = [
-  Q('Buzdolabından bir şeyler atıştır',50,G=>G.stats.snack>0),
+  Q('Buzdolabından bir şeyler atıştır',50,G=>G.stats.snack>0||G.stats.bread>0),
   Q('Bir yatakta uyu',50,G=>G.stats.sleep>0),
-  Q('Eve bir yılbaşı ağacı koy',60,G=>G.objects.some(o=>o.k==='tree')),
+  Q('Eve bir yılbaşı ağacı koy',60,G=>G.objects.some(o=>o.k==='tree'||o.k==='pinktree')),
   Q('Ağaca 10 süs as',100,G=>G.deco.length>=10),
   Q('Bir işe gir ve ilk maaşını al',100,G=>G.stats.work>0),
   Q('Parka git',60,G=>G.stats.park>0),
