@@ -18,7 +18,7 @@ function nextToast() {
 // ───── Kamera ve çizim ─────
 function fitCamera() {
   const n = lot().n, w = cv.clientWidth, h = cv.clientHeight;
-  cam.z = Math.min(w / (n*TW*.92), h / (n*TH + 150));
+  cam.z = Math.min(w / (n*TW*.8), h / (n*TH + 150));
   cam.x = 0; cam.y = n*TH/2 - 45;
 }
 const toScreen = (wx,wy) => [(wx-cam.x)*cam.z + cv.clientWidth/2, (wy-cam.y)*cam.z + cv.clientHeight/2];
@@ -46,19 +46,21 @@ function drawRoom(L) {
     line(cx, [iso(0,0,H), iso(n,0,H)], '#fff8', 3); line(cx, [iso(0,0,H), iso(0,n,H)], '#fff8', 3);
   }
   for (let i=0;i<n;i++) for (let j=0;j<n;j++)
-    poly(cx, [iso(i,j), iso(i+1,j), iso(i+1,j+1), iso(i,j+1)], shade(L.floor, (i+j)%2 ? 1 : .94));
+    poly(cx, [iso(i,j), iso(i+1,j), iso(i+1,j+1), iso(i,j+1)], shade(home() ? G.floors[roomOf(i,j)] : L.floor, (i+j)%2 ? 1 : .94));
   poly(cx, [iso(0,n), iso(n,n), iso(n,n,-.35), iso(0,n,-.35)], shade(L.floor,.6));
   poly(cx, [iso(n,0), iso(n,n), iso(n,n,-.35), iso(n,0,-.35)], shade(L.floor,.45));
 }
 
-// Karolarına göre arkadan öne sırala
+// Arkadan öne sırala: ekranda yatayda çakışanlardan arkadaki önce çizilir
 function sortItems(items) {
-  const behind = (a,b) => a.x+a.w <= b.x+.001 || a.y+a.d <= b.y+.001;
+  const behind = (a,b) => a.x+a.w <= b.x+.002 || a.y+a.d <= b.y+.002;
+  const span = a => [a.x-a.y-a.d-.2, a.x+a.w-a.y+.2];
   items.sort((a,b) => a.x+a.y+(a.w+a.d)/2 - (b.x+b.y+(b.w+b.d)/2));
   const out = [], seen = new Set();
   const visit = it => {
     if (seen.has(it)) return; seen.add(it);
-    for (const o of items) if (o !== it && behind(o,it) && !behind(it,o) && o.x < it.x+it.w+.001 + (it.d>1||it.w>1?1:0) && o.y < it.y+it.d+1) visit(o);
+    const [l,r] = span(it);
+    for (const o of items) { if (o === it || seen.has(o)) continue; const [ol,or] = span(o); if (ol < r && l < or && behind(o,it) && !behind(it,o)) visit(o); }
     out.push(it);
   };
   items.forEach(visit);
@@ -72,10 +74,18 @@ function userPose(o, act) {
   sx += off; if (o.r) [sx,sy] = [sy,sx];
   return iso(o.x+sx, o.y+sy, sz);
 }
-function drawBubble(x,y,text) {
-  cx.font = '600 11px system-ui'; const w = cx.measureText(text).width + 14;
-  cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect ? cx.roundRect(x-w/2,y-20,w,20,9) : cx.rect(x-w/2,y-20,w,20); cx.fill();
-  cx.fillStyle = '#243b55'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text,x,y-10);
+// Balonlar ekran ölçüsünde çizilir ki yakınlaştırmadan bağımsız okunsun
+function drawBubble(wx,wy,text) {
+  const [sx,sy] = toScreen(wx,wy), W = cv.clientWidth;
+  cx.font = '600 13px system-ui';
+  const lines = [''];
+  for (const word of text.split(' ')) { const i = lines.length-1, t = lines[i] ? lines[i]+' '+word : word; if (cx.measureText(t).width > 170 && lines[i]) lines.push(word); else lines[i] = t; }
+  const w = Math.max(...lines.map(l => cx.measureText(l).width)) + 18, h = lines.length*16 + 10;
+  const x = clamp(sx, w/2+4, W-w/2-4), y = Math.max(h+4, sy);
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect ? cx.roundRect(x-w/2,y-h,w,h,12) : cx.rect(x-w/2,y-h,w,h); cx.fill();
+  poly(cx, [[x-5,y-1],[x+5,y-1],[clamp(sx,x-w/2+10,x+w/2-10),y+6]], '#fff');
+  cx.fillStyle = '#243b55'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  lines.forEach((l,i) => cx.fillText(l, x, y-h+13+i*16));
 }
 function progress(x,y,p) { cx.fillStyle = '#0008'; cx.fillRect(x-17,y,34,5); cx.fillStyle = '#7dffa0'; cx.fillRect(x-16,y+1,32*clamp(p,0,1),3); }
 
@@ -88,13 +98,17 @@ function render() {
   cx.fillStyle = sky; cx.fillRect(0,0,cv.width,cv.height);
   cx.setTransform(dpr*cam.z, 0, 0, dpr*cam.z, dpr*(w/2 - cam.x*cam.z), dpr*(h/2 - cam.y*cam.z));
   const L = lot(); drawRoom(L);
+  if (home()) for (const [k,x,y] of [['yatak',2.5,3.6],['mutfak',9,4],['salon',8,6.5],['banyo',2,6.6],['hobi',2,10]]) {
+    const [px,py] = iso(x,y); cx.font = '700 13px system-ui'; cx.textAlign = 'center'; cx.fillStyle = '#00000040'; cx.fillText(ROOM_NAMES[k], px, py);
+  }
 
   const using = new Map(), bubbles = [], items = [], sel = selected();
   for (const s of walkers()) { const a = rt(s.id).act; if (a && a.started && a.pose && a.obj !== undefined) { if (!using.has(a.obj)) using.set(a.obj, []); using.get(a.obj).push(s); } }
   const person = (s, px, py, o) => {
-    drawSim(cx, s.look, px, py, .78, {age:s.age, t:now+s.id%7, sad:mood(s)<35, ...o});
+    drawSim(cx, s.look, px, py, .78, {age:s.age, belly:G.preg && G.preg.who === s.id ? clamp((G.t-G.preg.start)/(G.preg.due-G.preg.start),.08,1) : 0, t:now+s.id%7, sad:mood(s)<35, ...o});
     const top = py - 88*(CHILD[s.age]||1) - 8, r = rt(s.id);
-    if (r.say && r.say.until > performance.now()) bubbles.push([px, top-6, r.say.text]);
+    const line_ = speech(s.id);
+    if (line_) bubbles.push([px, top-6, line_]);
     else if (r.act?.pose === 'lie' && r.act.started) bubbles.push([px+16, top+22, 'Zz']);
     if (s.id === sel.id) { const by = top - 10 + Math.sin(now*4)*3; poly(cx, [[px,by-9],[px+7,by],[px,by+9],[px-7,by]], mood(s)>60?'#4ee06a':mood(s)>35?'#ffd166':'#ff5a5a'); }
     if (r.act?.started && r.act.dur) progress(px, py+5, r.act.done/r.act.dur);
@@ -116,6 +130,9 @@ function render() {
     if (OBJECTS[o.k].flat) { draw(); continue; }
     items.push({x:o.x, y:o.y, w:ow, d:od, draw});
   }
+  if (home()) for (const wl of WALL_SEGS) items.push({x:wl.x, y:wl.y, w:wl.h?1:.001, d:wl.h?.001:1, draw:() => {
+    if (wl.h) box(cx, wl.x, wl.y-.05, 0, 1, .1, .8, G.wall); else box(cx, wl.x-.05, wl.y, 0, .1, 1, .8, G.wall);
+  }});
   for (const s of walkers()) {
     const r = rt(s.id), a = r.act;
     if (r.x === null || a && a.started && a.pose && a.obj !== undefined) continue;
@@ -128,8 +145,7 @@ function render() {
   for (const v of visitors) items.push({x:v.x+.3, y:v.y+.3, w:.4, d:.4, draw:() => {
     const [px,py] = iso(v.x+.5, v.y+.5);
     drawSim(cx, fullLook(v.def.look), px, py, .78, {t:now+v.def.name.length, walk:v.path.length>0 && !(v.busy>performance.now()), flip:v.flip});
-    const say = rt(v.id).say;
-    bubbles.push([px, py-84, say && say.until > performance.now() ? say.text : v.def.name]);
+    bubbles.push([px, py-84, speech(v.id) || v.def.name]);
   }});
   if (home()) for (const p of G.pets) {
     const m = pets[p.id]; if (!m) continue;
@@ -142,6 +158,7 @@ function render() {
     poly(cx, [iso(build.x,build.y), iso(build.x+bw,build.y), iso(build.x+bw,build.y+bd), iso(build.x,build.y+bd)], ok?'#4ee06a88':'#ff4a4a88');
     cx.globalAlpha = .8; drawObject(cx, build.k, build.x, build.y, build.r, now, G.deco); cx.globalAlpha = 1;
   }
+  cx.setTransform(dpr,0,0,dpr,0,0);
   bubbles.forEach(b => drawBubble(...b));
 }
 const cafeDeco = [['star',0,-180],['red',-18,-60],['gold',14,-80],['blue',-8,-100],['pink',20,-45],['light',0,-130],['lightc',-26,-30],['lightc',10,-112]].map(([k,x,y])=>({k,x,y}));
@@ -152,7 +169,7 @@ let hudKey = '';
 function hud() {
   if (!G) return;
   $('money').textContent = Math.floor(G.money);
-  $('clock').textContent = (fast() ? '⏩ ' : '') + clockText() + (G.preg ? ' 🤰' : '');
+  $('clock').textContent = (fast() ? '⏩ ' : '') + clockText() + (G.preg ? ` 🤰${pregDay()}/9` : '');
   $('speed').textContent = G.speed === 0 ? '⏸️' : G.speed === 1 ? '▶️ 1x' : '⏩ 3x';
   const s = selected();
   const key = G.sims.map(m => m.id+m.age+m.away+JSON.stringify(m.look)).join() + G.sel;
@@ -229,7 +246,7 @@ function tap([sx,sy]) {
   const hits = [];
   for (const o of lot().objs) {
     const [w,d] = dim(o), def = OBJECTS[o.k];
-    const hgt = def.art === 'tree' || def.art === 'ptree' ? 5 : def.art ? 2 : Math.max(.2, ...def.boxes.map(b => b[2]+b[5]));
+    const hgt = /tree/.test(def.art||'') ? 5 : def.art ? 2 : Math.max(.2, ...def.boxes.map(b => b[2]+b[5]));
     for (let z=0; z<=hgt; z+=.25) {
       const tx = Math.floor((wy+z*ZH)/TH + wx/TW), ty = Math.floor((wy+z*ZH)/TH - wx/TW);
       if (tx>=o.x && tx<o.x+w && ty>=o.y && ty<o.y+d) { hits.push(o); break; }
@@ -256,7 +273,7 @@ const center = () => [cv.clientWidth/2, cv.clientHeight/2 - 80];
 
 function objectMenu(o, sx, sy) {
   const def = OBJECTS[o.k], s = selected();
-  const list = def.acts.filter(id => !(ACTS[id].baby && s.age !== 'adult') && !(ACTS[id].earn && s.age==='child'))
+  const list = def.acts.filter(id => !(ACTS[id].baby && !inCouple(s)) && !(ACTS[id].earn && s.age==='child'))
     .map(id => { const a = ACTS[id]; return [`${a.e} ${a.n}${a.cost?` · ${a.cost}💰`:''}`, () => a.open === 'tree' ? openScreen('tree') : a.open ? openScreen(a.open, s) : order(s, {type:'obj', a:id, obj:o.id})]; });
   if (def.crib) G.sims.filter(m=>m.age==='baby').forEach(b => Object.entries(BABY_ACTS).forEach(([id,a]) => list.push([`${a.e} ${a.n}`, () => order(s, {type:'baby', a:id, who:b.id})])));
   if (home()) list.push(['✋ Taşı', () => startBuild(o.k, o)], [`💵 Sat · +${Math.round(def.price*.7)}💰`, () => sell(o)]);
@@ -272,9 +289,11 @@ function selfMenu(s, sx, sy) {
 function socialMenu(who, name, sx, sy, fam) {
   const s = selected();
   const rel = fam ? G.love : G.rel[who.slice(4)] || 0;
-  const couple = fam && s.age === 'adult' && fam.age === 'adult';
+  const couple = isCouple(s,fam);
   const list = Object.entries(SOCIAL).filter(([,a]) => (!a.spouse || couple) && (!a.kid || fam && fam.age !== 'adult' && s.age === 'adult') && (!a.min || rel >= a.min))
     .map(([id,a]) => [`${a.e} ${a.n}${a.cost?` · ${a.cost}💰`:''}`, () => order(s, {type:'social', a:id, who})]);
+  const bed = home() && G.objects.find(o => OBJECTS[o.k].acts.includes('baby'));
+  if (couple && bed && !G.preg) list.push(['👶 Bebek yap', () => order(s, {type:'obj', a:'baby', obj:bed.id})]);
   menu(`${name}${couple ? ` · aşk ${Math.round(G.love)}` : fam ? '' : ` · ilişki ${Math.round(rel)}`}`, list, sx, sy);
 }
 function petMenu(p, sx, sy) {
@@ -343,7 +362,7 @@ function sell(o) {
 }
 
 // ───── Paneller ─────
-let sheet = null, shopCat = 'Yılbaşı', petForm = {type:'cat', color:'#e8963c'};
+let sheet = null, shopCat = 'Yılbaşı', buildRoom = 'salon', petForm = {type:'cat', color:'#e8963c'};
 function openSheet(p) { sheet = p; closeMenu(); if (build) endBuild(); $('sheet').style.display = 'flex'; $('sheetBody').scrollTop = 0; drawSheet(); }
 function closeSheet() { sheet = null; $('sheet').style.display = 'none'; }
 $('sheetClose').onclick = closeSheet;
@@ -357,9 +376,10 @@ function drawSheet() {
     T.textContent = `🛒 Mağaza · ${Math.floor(G.money)} 💰`;
     const tabs = `<div class="tabs">${SHOP_CATS.map(c => `<button class="${c===shopCat?'on':''}" data-cat="${c}">${c}</button>`).join('')}</div>`;
     if (shopCat === 'Yapı') {
-      const cost = G.size === 8 ? 800 : G.size === 10 ? 1800 : 0;
+      const cost = G.size === 12 ? 1500 : G.size === 14 ? 3000 : 0;
       B.innerHTML = tabs + `<div class="label">Duvar rengi · 30💰</div><div class="dots">${WALLS.map(c => `<button class="${G.wall===c?'on':''}" style="background:${c}" data-wall="${c}"></button>`).join('')}</div>
-        <div class="label">Zemin · 40💰</div><div class="dots">${FLOORS.map(c => `<button class="${G.floor===c?'on':''}" style="background:${c}" data-floor="${c}"></button>`).join('')}</div>
+        <div class="label">Zemin · 40💰 · önce oda seç</div><div class="opts">${Object.entries(ROOM_NAMES).map(([k,n]) => `<button class="${buildRoom===k?'on':''}" data-room="${k}">${n}</button>`).join('')}</div>
+        <div class="dots">${FLOORS.map(c => `<button class="${G.floors[buildRoom]===c?'on':''}" style="background:${c}" data-floor="${c}"></button>`).join('')}</div>
         ${cost ? `<button class="go" data-expand="${cost}">🏗️ Evi büyüt (${G.size}×${G.size} → ${G.size+2}×${G.size+2}) · ${cost}💰</button>` : '<div class="hint">Ev en büyük haline ulaştı 🏡</div>'}`;
       return;
     }
@@ -367,7 +387,7 @@ function drawSheet() {
       (shopCat === 'Yılbaşı' ? '<button class="go" data-tree="1">✨ Ağaç süsleme ekranı</button>' : '');
     B.querySelectorAll('[data-icon]').forEach(c => {
       const k = c.dataset.icon, o = OBJECTS[k], g = c.getContext('2d');
-      const tall = k === 'tree', z = tall ? .62 : Math.min(1.1, 150/((o.w+o.d)*TW/2));
+      const tall = k === 'tree' || k === 'pinktree', z = tall ? .62 : Math.min(1.1, 150/((o.w+o.d)*TW/2));
       const [mx,my] = iso(o.w/2, o.d/2);
       g.translate(80 - mx*z, (tall?122:92) - my*z); g.scale(z,z); drawObject(g, k, 0, 0, 0, 1, []);
     });
@@ -390,7 +410,7 @@ function drawSheet() {
     $('petName').oninput = e => petForm.name = e.target.value;
   } else if (sheet === 'people') {
     T.textContent = '💞 İlişkiler';
-    B.innerHTML = (adults().length > 1 ? `<div class="item">❤️ <b>Eşinle aşk</b> ${Math.round(G.love)}/100${bar(G.love,'#e8577a')}</div>` : '') +
+    B.innerHTML = (G.couple.length > 1 ? `<div class="item">❤️ <b>Eşinle aşk</b> ${Math.round(G.love)}/100${bar(G.love,'#e8577a')}</div>` : '') +
       NPCS.map(n => { const v = G.rel[n.id]||0; return `<div class="item"><b>${n.name}</b> · ${v>=75?'Yakın dost 💛':v>=40?'Arkadaş':v>=10?'Tanıdık':'Yabancı'}${bar(v,'#ffd166')}<button class="go" data-invite="${n.id}">📞 Eve davet et</button></div>`; }).join('') +
       G.pets.map(p => `<div class="item">${p.type==='dog'?'🐶':'🐱'} <b>${esc(p.name)}</b><br>Bağ${bar(p.love,'#e8577a')}Tokluk${bar(p.hunger)}</div>`).join('');
   } else if (sheet === 'quests') {
@@ -406,7 +426,7 @@ function drawSheet() {
     T.textContent = '⚙️ Menü';
     B.innerHTML = `<button class="go" data-auto="1">🤖 Karakterler kendi başına davransın: ${G.auto?'Açık':'Kapalı'}</button>
       <button class="go" data-me="1">👤 Seçili karakter</button>
-      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: beşik al, aşk 60 olunca çift kişilik yatakta "Bebek yap".</div>
+      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar.<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
       <div class="item"><b>Telefona kur</b><br>iPhone: Safari'de Paylaş → "Ana Ekrana Ekle".<br>Android: Chrome menüsü → "Uygulamayı yükle".<br>Sonrasında internetsiz de açılır.</div>
       <button class="go" style="background:#8e3b46" data-reset="1">🗑️ Oyunu sıfırla</button>`;
   }
@@ -419,7 +439,8 @@ $('sheetBody').onclick = e => {
   else if (d.buy) return startBuild(d.buy);
   else if (d.tree) { closeSheet(); return openScreen('tree'); }
   else if (d.wall) { if (d.wall !== G.wall && pay(30)) G.wall = d.wall; }
-  else if (d.floor) { if (d.floor !== G.floor && pay(40)) G.floor = d.floor; }
+  else if (d.room) buildRoom = d.room;
+  else if (d.floor) { if (d.floor !== G.floors[buildRoom] && pay(40)) G.floors[buildRoom] = d.floor; }
   else if (d.expand) { if (pay(+d.expand)) { G.size += 2; travel('home'); fitCamera(); toast('Evin büyüdü! 🏡'); } }
   else if (d.job !== undefined) { s.job = d.job ? {id:d.job, level:0, xp:0, lastDay:-1} : null; }
   else if (d.school) { s.away = G.t + 300; Object.assign(rt(s.id), {act:null,queue:[],path:[]}); s.skills.logic = Math.min(1000, s.skills.logic+40); closeSheet(); }
@@ -447,6 +468,10 @@ function openScreen(kind, arg) {
   if (kind === 'creator') creator({sim:arg, done:(name,look,trait) => { Object.assign(arg, {name,look,trait}); hideFull(); save(); }, cancel:hideFull});
   else if (kind === 'tree') treeScreen();
   else if (kind === 'shift') shiftGame(arg);
+  else if (kind === 'pregnant') {
+    showFull(`<div class="scroll"><div style="font-size:80px;margin-top:8vh">🤰</div><h2>${arg ? esc(arg.name)+' hamile!' : 'Bebek yolda!'}</h2><p style="margin:14px 0;line-height:1.6">Bebeğiniz <b>9 gün sonra</b> doğacak.<br><br>🛏️ Beşik almayı unutma:<br>Satın al → Yatak → Beşik (150💰)</p></div><button class="go" id="ok">Tamam</button>`);
+    $('ok').onclick = () => { hideFull(); save(); };
+  }
   else if (kind === 'birth') {
     showFull(`<h2>👶 Bebeğiniz doğdu!</h2><canvas id="preview"></canvas><div class="label">${arg.look.g==='k'?'Bir kızınız oldu 🎀':'Bir oğlunuz oldu 💙'} Adını koyun:</div><input id="babyName" maxlength="12" value="${arg.name}"><button class="go" id="ok">Hoş geldin!</button>`);
     previewLoop(() => arg.look, 'baby');
@@ -508,6 +533,7 @@ function creator({sim, title, def, done, cancel}) {
 
 // Ağaç süsleme: süsü seç, ağaca dokun
 let brush = 'red';
+$('treeBtn').onclick = () => openScreen('tree');
 function treeScreen() {
   showFull(`<div id="treeTop"></div><canvas id="treeCanvas"></canvas><div class="scroll" id="opts" style="max-height:32vh"></div><button class="go" id="ok">✓ Bitti</button>`);
   const c = $('treeCanvas'), g = c.getContext('2d'), me = ++screenAnim;
@@ -522,7 +548,7 @@ function treeScreen() {
     requestAnimationFrame(loop);
   })();
   const draw = () => {
-    $('treeTop').innerHTML = `<b>🎄 ${G.deco.length} süs · ${Math.floor(G.money)} 💰</b><div class="hint">Süsü seç, ağaca dokun. Kaldırmak için "Sil"i seç.</div>`;
+    $('treeTop').innerHTML = `<b>🎄 ${G.deco.length} süs · ${Math.floor(G.money)} 💰</b><div class="hint">Süsü seç, ağaca dokunarak satın al ve as. "Sil" parasını geri verir.${G.objects.some(o=>/tree/.test(o.k))?'':'<br>Ağacı eve koymak için: Satın al → Yılbaşı'}</div>`;
     $('opts').innerHTML = `<div class="grid" style="grid-template-columns:repeat(4,1fr)"><button class="${brush==='erase'?'on':''}" data-o="erase"><big>🧽</big>Sil</button>${Object.entries(ORNAMENTS).map(([k,[n,p,type,col]]) =>
       `<button class="${brush===k?'on':''}" data-o="${k}"><big>${type==='emoji'?col:`<span style="color:${col==='rainbow'?'#ff7eb6':col}">●</span>`}</big>${n}<br>${p}💰</button>`).join('')}</div>`;
   };
@@ -597,4 +623,8 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 addEventListener('pagehide', save);
 if (load()) start(); else intro();
 requestAnimationFrame(frame);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { save(); location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
