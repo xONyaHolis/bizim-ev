@@ -9,24 +9,52 @@ let pets = {}, visitors = [];
 let uid = Date.now() % 1e6;
 
 function newGame(sims) {
-  const o = (k,x,y,r=0) => ({id:++uid,k,x,y,r});
-  G = {money:1500, t:1440+8*60, speed:1, size:8, wall:'#e9d8c3', floor:'#b98a5e', loc:'home', sims, sel:0, love:60,
-    objects:[o('bed2',0,0), o('fridge',4,0), o('stove',5,0), o('counter',6,0), o('toilet',0,5), o('shower',0,7), o('sofa',3,4), o('tv',3,6), o('table',5,2), o('plant',7,0)],
-    rel:{}, pets:[], deco:[], quest:0, auto:true, preg:null, stats:{}, billDay:7, daily:{}};
+  G = {v:2, money:400, t:1440+8*60, speed:1, size:12, wall:'#f3d9df', floors:{...ROOM_FLOORS}, loc:'home', sims, couple:sims.slice(0,2).map(s=>s.id), sel:0, love:60,
+    objects:startObjects(), rel:{}, pets:[], deco:[], quest:0, auto:true, preg:null, stats:{}, billDay:7, daily:{}};
   save();
 }
+function startObjects() {
+  return [['bed2',0,0],['wardrobe',3,0],['fridge',7,0],['stove',8,0],['counter',9,0],['table',8,2],['toilet',0,5],['sink',2,5],['shower',0,7],['sofa',7,8],['tv',7,10],['plant',11,5],['plant',0,8]]
+    .map(([k,x,y]) => ({id:++uid,k,x,y,r:0}));
+}
+// Eski 8×8 kaydı odalı eve taşı: karakterler, hayvanlar ve süsler kalır
+function migrate() {
+  if (G.v === 2) return;
+  const base = startObjects(), have = {};
+  base.forEach(o => have[o.k] = (have[o.k]||0)+1);
+  let refund = 0;
+  for (const o of G.objects) { if (have[o.k]) have[o.k]--; else refund += o.k === 'crib' ? 0 : OBJECTS[o.k]?.price || 0; }
+  if (G.objects.some(o => o.k === 'crib')) base.push({id:++uid,k:'crib',x:4,y:0,r:0});
+  Object.assign(G, {v:2, size:12, objects:base, floors:{...ROOM_FLOORS}, wall:'#f3d9df', couple:G.sims.slice(0,2).map(s=>s.id), loc:'home', money:Math.min(G.money,400) + refund, preg:null});
+}
+
+// ───── Odalar: yatak ve mutfak üstte; solda banyo ve hobi; kalanı salon ─────
+const roomOf = (i,j) => j < 5 && i < 12 ? (i < 6 ? 'yatak' : 'mutfak') : i < 4 && j < 8 ? 'banyo' : i < 4 && j < 12 ? 'hobi' : 'salon';
+const WALL_SEGS = (() => {
+  const a = [];
+  for (let x=0;x<12;x++) if (![4,8,9].includes(x)) a.push({x, y:5, h:true});
+  for (let x=0;x<4;x++) a.push({x, y:8, h:true});
+  for (let y=5;y<12;y++) if (y!==6 && y!==10) a.push({x:4, y, h:false});
+  for (let y=0;y<5;y++) if (y!==3) a.push({x:6, y, h:false});
+  return a;
+})();
+const WALL_SET = new Set(WALL_SEGS.map(w => (w.h?'h':'v') + w.x + ',' + w.y));
+const walled = (ax,ay,bx,by) => G.loc === 'home' && WALL_SET.has(ay !== by ? 'h'+ax+','+Math.max(ay,by) : 'v'+Math.max(ax,bx)+','+ay);
+const inCouple = s => G.couple.includes(s.id);
+const isCouple = (a,b) => a && b && a.id !== b.id && inCouple(a) && inCouple(b);
+
 function newSim(name, look, trait, age='adult') {
   return {id:++uid, name, look, trait, age, born:0, needs:{hunger:80,energy:90,bladder:80,hygiene:85,fun:70,social:70}, skills:{cook:0,charisma:0,logic:0,art:0,fit:0}, job:null, away:0, grow:0};
 }
 function save() { if (G) try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.sims && d.sims.length) { G = d; uid = Math.max(uid, ...d.sims.map(s=>s.id), ...d.objects.map(o=>o.id)) + 1; return true; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.sims && d.sims.length) { G = d; uid = Math.max(uid, ...d.sims.map(s=>s.id), ...d.objects.map(o=>o.id)) + 1; migrate(); save(); return true; } } catch (e) {}
   return false;
 }
 
 // ───── Mekân ─────
 const home = () => G.loc === 'home';
-const lot = () => home() ? {n:G.size, floor:G.floor, wall:G.wall, objs:G.objects} : {...LOTS[G.loc], objs:LOTS[G.loc].objs.map(([k,x,y],i) => ({id:-1-i,k,x,y,r:0}))};
+const lot = () => home() ? {n:G.size, floor:G.floors.salon, wall:G.wall, objs:G.objects} : {...LOTS[G.loc], objs:LOTS[G.loc].objs.map(([k,x,y],i) => ({id:-1-i,k,x,y,r:0}))};
 const dim = o => { const d = OBJECTS[o.k]; return o.r ? [d.d,d.w] : [d.w,d.d]; };
 const objById = id => lot().objs.find(o => o.id === id);
 function blockedGrid(skip) {
@@ -42,6 +70,7 @@ function fits(k, x, y, r, skip) {
   const [w,d] = dim({k,r}), n = lot().n;
   if (x<0 || y<0 || x+w>n || y+d>n) return false;
   const flat = OBJECTS[k].flat;
+  if (home()) for (let i=x;i<x+w;i++) for (let j=y;j<y+d;j++) if (i>x && walled(i-1,j,i,j) || j>y && walled(i,j-1,i,j)) return false;
   return !lot().objs.some(o => { if (o.id === skip || !!OBJECTS[o.k].flat !== !!flat) return false; const [ow,od] = dim(o); return x < o.x+ow && x+w > o.x && y < o.y+od && y+d > o.y; });
 }
 function freeTile() {
@@ -60,13 +89,13 @@ function path(from, goals) {
     if (want.has(key(x,y))) { const p = []; let c = [x,y]; while (c) { p.unshift(c); c = prev.get(key(...c)); } return p.slice(1); }
     for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const nx = x+dx, ny = y+dy;
-      if (nx<0||ny<0||nx>=n||ny>=n||b[nx][ny]||prev.has(key(nx,ny))) continue;
+      if (nx<0||ny<0||nx>=n||ny>=n||b[nx][ny]||prev.has(key(nx,ny))||walled(x,y,nx,ny)) continue;
       prev.set(key(nx,ny), [x,y]); q.push([nx,ny]);
     }
   }
   return null;
 }
-const around = (x,y,w,d) => { const a = []; for (let i=x;i<x+w;i++) a.push([i,y+d],[i,y-1]); for (let j=y;j<y+d;j++) a.push([x+w,j],[x-1,j]); return a; };
+const around = (x,y,w,d) => { const a = []; const add = (gx,gy,ix,iy) => { if (!walled(gx,gy,ix,iy)) a.push([gx,gy]); }; for (let i=x;i<x+w;i++) { add(i,y+d,i,y+d-1); add(i,y-1,i,y); } for (let j=y;j<y+d;j++) { add(x+w,j,x+w-1,j); add(x-1,j,x,j); } return a; };
 
 // ───── Kişiler ─────
 const rt = id => R[id] || (R[id] = {x:null,y:null,path:[],act:null,queue:[],idle:0,flip:false,say:null});
@@ -84,7 +113,13 @@ function placeSims() {
   }
   for (const p of G.pets) { const t = freeTile(); pets[p.id] = {x:t[0], y:t[1], path:[], wait:2, flip:false}; }
 }
-function say(id, text, secs=3.5) { rt(id).say = {text, until:performance.now()+secs*1000}; }
+function say(id, text, secs=3.5) { rt(id).script = [{from:0, until:performance.now()+secs*1000, text}]; }
+// Satırlar sırayla: bir sen, bir karşıdaki
+function converse(a, b, lines) {
+  const t = performance.now(); rt(a).script = []; rt(b).script = [];
+  lines.forEach((text,i) => rt(i%2 ? b : a).script.push({from:t+i*2300, until:t+i*2300+2250, text}));
+}
+const speech = id => { const t = performance.now(); return rt(id).script?.find(l => t >= l.from && t < l.until)?.text; };
 
 // Bir işi sıraya al. t: {type:'walk'|'obj'|'social'|'baby'|'pet', ...}
 function order(sim, t, auto) {
@@ -146,14 +181,15 @@ function begin(s, r) {
     if (a.daily) G.daily[a.daily] = day();
     if (a.petfood) G.pets.forEach(p => p.hunger = 100);
     t.dur = a.dur; t.fx = a.fx; t.pose = a.pose;
-    if (a.baby) { const mate = adults().find(m => m.id !== s.id && present(m)); const mr = rt(mate.id); mr.queue = []; mr.act = {type:'obj',a:'nap',obj:o.id,started:true,done:0,dur:a.dur,fx:a.fx,pose:'lie',slot:1}; mr.path = []; mr.x = r.x; mr.y = r.y; }
+    if (a.baby) { const mate = partnerOf(s); const mr = rt(mate.id); mr.queue = []; mr.act = {type:'obj',a:'nap',obj:o.id,started:true,done:0,dur:a.dur,fx:a.fx,pose:'lie',slot:1}; mr.path = []; mr.x = r.x; mr.y = r.y; }
     if (a.pose) t.slot = t.slot || walkers().filter(p => p.id!==s.id && rt(p.id).act?.obj === o.id).length;
   } else if (t.type === 'social') {
     const a = SOCIAL[t.a], p = pos(t.who);
     if (!p || Math.abs(p.x-r.x)+Math.abs(p.y-r.y) > 2.5) { r.act = null; return; }
     if (a.cost) { if (G.money < a.cost) { r.act = null; return toast('Hediye için paran yetmiyor'); } G.money -= a.cost; }
     t.dur = a.dur; t.fx = a.fx; r.flip = (p.x-p.y) < (r.x-r.y); p.flip = !r.flip; p.busy = performance.now() + 4000; p.path = [];
-    say(s.id, a.e, 2.5);
+    const other = G.sims.find(m => m.id === t.who);
+    converse(s.id, t.who, rnd(t.a === 'praise' && isCouple(s,other) ? FLIRTY : a.lines));
   } else if (t.type === 'baby') {
     const a = BABY_ACTS[t.a]; if (a.cost) G.money -= a.cost; t.dur = a.dur; t.fx = {social:10,fun:8};
   } else {
@@ -176,13 +212,11 @@ function finish(s, r) {
     const a = SOCIAL[t.a], fam = G.sims.find(m => m.id === t.who), npc = visitors.find(v => v.id === t.who);
     let gain = a.rel * (1 + level(s,'charisma')*.12) * (s.trait === 'Sosyal' ? 1.25 : 1);
     if (fam) {
-      say(fam.id, rnd(a.say));
       for (const [k,v] of Object.entries(a.fx)) fam.needs[k] = clamp(fam.needs[k]+v);
-      if (s.age === 'adult' && fam.age === 'adult') G.love = clamp(G.love + a.rel*.55*(s.trait==='Romantik'?1.5:1));
+      if (isCouple(s,fam)) G.love = clamp(G.love + a.rel*.55*(s.trait==='Romantik'?1.5:1));
       if (a.teach) addSkill(fam,'logic',40);
     } else if (npc) {
       if (npc.def.likes === t.a) gain *= 1.5;
-      say(npc.id, rnd(a.say));
       const before = G.rel[npc.def.id] || 0; G.rel[npc.def.id] = clamp(before+gain);
       if (before < 40 && G.rel[npc.def.id] >= 40) toast(`${npc.def.name} artık arkadaşın! 🎉`);
       addSkill(s,'charisma',5);
@@ -204,21 +238,29 @@ function addSkill(s, k, v) {
 }
 
 // ───── Bebek ─────
+const partnerOf = s => G.sims.find(m => isCouple(s,m));
 function canBaby(s) {
-  const mate = adults().find(m => m.id !== s.id && present(m));
-  const why = s.age !== 'adult' || !mate ? 'Bunun için eşin evde olmalı' : G.preg ? 'Zaten bebek bekliyorsunuz 🤰' :
-    G.love < 60 ? 'Önce biraz daha yakınlaşın (aşk 60 olmalı)' : !G.objects.some(o => o.k==='crib') ? 'Önce bir beşik al (Satın al > Yatak)' :
+  const mate = partnerOf(s);
+  const why = !mate || !present(mate) || !home() ? 'Bunun için ikiniz de evde olmalısınız' : G.preg ? 'Zaten bebek bekliyorsunuz 🤰' :
     G.sims.length >= 6 ? 'Evde yeterince kişi var' : G.sims.some(m => m.age==='baby') ? 'Önce bebeğiniz biraz büyüsün' : '';
   if (why) toast(why);
   return !why;
 }
 function tryBaby(s) {
-  if (Math.random() < .8) { G.preg = G.t + 1440*2; toast('Müjde! Bebek bekliyorsunuz 🤰 (2 gün sonra)'); }
-  else toast('Bu sefer olmadı, tekrar deneyin 💕');
+  const mom = [s, partnerOf(s)].find(p => p && p.look.g === 'k');
+  G.preg = {start:G.t, due:G.t + 1440*9, who:mom ? mom.id : 0};
+  converse(s.id, partnerOf(s).id, ['Galiba bir bebeğimiz olacak...', 'İnanmıyorum! Çok mutluyum 🥹']);
+  openScreen('pregnant', mom);
 }
+const pregDay = () => G.preg ? Math.min(9, Math.floor((G.t - G.preg.start)/1440)) : 0;
 function birth() {
   G.preg = null;
-  const [a,b] = adults(), mix = () => Math.random() < .5 ? a.look : (b||a).look;
+  if (!G.objects.some(o => o.k === 'crib')) {
+    const was = G.loc; G.loc = 'home';
+    let [x,y] = [4,0]; for (let j=0;j<G.size;j++) for (let i=0;i<G.size;i++) if (fits('crib',i,j,0)) { [x,y] = [i,j]; j = G.size; break; }
+    G.objects.push({id:++uid,k:'crib',x,y,r:0}); G.loc = was; toast('Komşular beşik hediye etti 🎁');
+  }
+  const [a,b] = G.couple.map(id => G.sims.find(s => s.id === id)), mix = () => Math.random() < .5 ? a.look : (b||a).look;
   const g = Math.random() < .5 ? 'k' : 'e';
   const look = {g, skin:mix().skin, hair:g==='k'?2:5, hairColor:mix().hairColor, eye:mix().eye, brow:0, lips:0, beard:0, glasses:0, freckles:0, body:1,
     top:0, topColor:g==='k'?3:6, bottom:0, bottomColor:g==='k'?11:5, shoes:0, hat:0};
@@ -336,7 +378,7 @@ function tick(dt) {
   }
   for (const v of visitors) wander(v, dt, 1.6, 7);
   if (visitors.some(v => v.until && v.until < G.t)) { toast('Misafirin evine döndü 👋'); visitors = visitors.filter(v => !v.until || v.until >= G.t); }
-  if (G.preg && G.t >= G.preg) birth();
+  if (G.preg && G.t >= G.preg.due) birth();
   if (day() !== oldDay) newDay();
   if ((questTimer += dt) > 1) { questTimer = 0; checkQuest(); }
   if ((saveTimer += dt) > 5) { saveTimer = 0; save(); }
