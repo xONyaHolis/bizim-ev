@@ -198,7 +198,7 @@ const QUESTS = [
   Q('Bir komşuyla arkadaş ol (ilişki 40)',120,G=>Object.values(G.rel).some(v=>v>=40)),
   Q('Eşinle bağınız 80 olsun',150,G=>G.love>=80),
   Q('Bir hayvan sahiplen',100,G=>G.pets.length>0),
-  Q('Evi daha da büyüt',200,G=>G.size>12),
+  Q('Evi daha da büyüt',200,G=>G.size>18),
   Q('Bir bebek dünyaya getir',300,G=>G.stats.births>0),
   Q('İşte terfi al',250,G=>G.stats.promo>0),
   Q('Ağaca 30 süs as',250,G=>G.deco.length>=30),
