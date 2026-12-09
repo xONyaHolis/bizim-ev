@@ -26,11 +26,11 @@ function line(g, pts, c, w) {
 function emoji(g, ch, x, y, s) { g.font = `${s}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(ch, x, y); }
 
 // Ağaç gövdesi ve süsleri; (0,0) = ağacın dibi. Süsler: {k,x,y} bu uzayda
-function drawTree(g, deco, t) {
+function drawTree(g, deco, t, pink) {
   g.fillStyle = '#6b4226'; g.fillRect(-9,-22,18,22);
   const tiers = [[-18,-82,56],[-52,-116,46],[-86,-148,36],[-116,-176,26]];
   tiers.forEach(([b,a,w],i) => {
-    poly(g, [[0,a],[w,b],[w*.55,b+5],[0,b+9],[-w*.55,b+5],[-w,b]], ['#1f6b45','#24754c','#2a8054','#308c5d'][i]);
+    poly(g, [[0,a],[w,b],[w*.55,b+5],[0,b+9],[-w*.55,b+5],[-w,b]], (pink ? ['#d8548a','#e66a9c','#f282af','#fb9cc2'] : ['#1f6b45','#24754c','#2a8054','#308c5d'])[i]);
   });
   for (const d of deco) {
     const [, , type, c] = ORNAMENTS[d.k];
@@ -45,7 +45,9 @@ function drawTree(g, deco, t) {
 function drawArt(g, kind, t, deco) {
   const [cx,cy] = iso(.5,.5,0);
   g.save(); g.translate(cx,cy);
-  if (kind === 'tree') { oval(g,0,0,24,11,'#00000022'); drawTree(g, deco, t); }
+  if (kind === 'tree' || kind === 'pinktree') { oval(g,0,0,24,11,'#00000022'); drawTree(g, deco, t, kind === 'pinktree'); }
+  else if (kind === 'flowers') { for (const [x,y] of [[-8,-30],[0,-38],[9,-29],[-2,-26],[6,-42]]) { line(g,[[0,-14],[x,y]],'#3e9a52',1.5); circle(g,x,y,5,'#ff7eb6'); circle(g,x,y,1.8,'#ffe066'); } }
+  else if (kind === 'teddy') { const c = '#e8a0b4'; oval(g,0,-14,14,15,c); circle(g,0,-36,12,c); circle(g,-9,-46,5,c); circle(g,9,-46,5,c); oval(g,0,-32,6,4.5,'#fbe3ea'); circle(g,-4,-38,1.5,'#222'); circle(g,4,-38,1.5,'#222'); circle(g,0,-34,1.6,'#6b3a48'); oval(g,-13,-16,5,8,c); oval(g,13,-16,5,8,c); oval(g,-9,-1,8,5,c); oval(g,9,-1,8,5,c); oval(g,0,-12,7,9,'#fbe3ea'); }
   else if (kind === 'plant') { for (const [x,y,r] of [[0,-30,13],[-10,-22,9],[10,-23,10],[3,-40,9]]) circle(g,x,y,r, r>10?'#3e9a52':'#51b366'); }
   else if (kind === 'ptree') { g.fillStyle = '#7a5230'; g.fillRect(-6,-46,12,46); for (const [x,y,r] of [[0,-70,28],[-18,-52,19],[19,-54,20],[2,-94,19]]) circle(g,x,y,r, r>20?'#3f8f4d':'#4ba45a'); }
   else if (kind === 'snowman') { circle(g,0,-14,17,'#fff'); circle(g,0,-38,12,'#fff'); circle(g,0,-56,9,'#fff'); circle(g,-3,-58,1.4,'#222'); circle(g,3,-58,1.4,'#222'); poly(g,[[0,-55],[12,-53],[0,-51]],'#f77f00'); g.fillStyle='#222'; g.fillRect(-9,-70,18,5); g.fillRect(-6,-80,12,11); line(g,[[-10,-46],[10,-46]],'#c1121f',4); }
@@ -118,6 +120,11 @@ function drawSim(g, L, x, y, s, o={}) {
       line(g, [[-bw*.62,-34],[bw*.62,-34]], shade(topC,.7), 3);
       if (top === 'Gece elbisesi') for (let i=0;i<9;i++) circle(g, -wide*.7+(i*13)%(wide*1.4), -9-(i*7)%20, 1.1, '#fff8c4');
     }
+    if (o.belly > 0) {
+      const b = o.belly, rx = 7 + b*(bw*.55), ry = 6 + b*9;
+      oval(g, 0, -35 + b*3, rx+1.2, ry+1.2, shade(topC,.72)); oval(g, 0, -35.5 + b*3, rx, ry, topC);
+      oval(g, -rx*.3, -39 + b*2, rx*.35, ry*.25, '#ffffff33');
+    }
     // kollar
     const sleeveless = top === 'Askılı' || top === 'Gece elbisesi';
     const arm = o.wave ? [[bw*.85,-46],[bw+10,-54],[bw+9,-66+Math.sin(t*10)*3]] : null;
@@ -141,13 +148,19 @@ function drawSim(g, L, x, y, s, o={}) {
   for (const d of [-1,1]) {
     if (closed) line(g, [[d*7-3,-69],[d*7,-67.5],[d*7+3,-69]], '#3a2a22', 1.4);
     else { oval(g, d*7, -69, 3.6, 4.2, '#fff'); circle(g, d*7, -68.5, 2.7, eye); circle(g, d*7, -68.5, 1.3, '#111'); circle(g, d*7+1, -70, .9, '#fff'); if (!male) line(g, [[d*7-3.5,-72],[d*7+3.5,-72.5],[d*10.8,-74]], '#1c1310', 1.3); }
-    line(g, [[d*3.5,-76.5],[d*7,-78],[d*11,-76.5]], shade(hair,.8), [1,1.8,3][L.brow]);
     oval(g, d*11, -62, 3.6, 2.2, '#ff6b7a44');
   }
   line(g, [[0,-67],[1.5,-62.5],[-.5,-62]], shade(skin,.75), 1.2);
   const lip = [shade(skin,.65),'#d9708a','#c1121f','#e8705a'][L.lips];
-  if (o.sad) line(g, [[-4,-55],[0,-57.5],[4,-55]], lip, 2);
-  else line(g, [[-5,-57.5],[0,-54.5],[5,-57.5]], lip, male ? 1.8 : 2.6);
+  if (male) {
+    line(g, o.sad ? [[-5,-55],[0,-57.5],[5,-55]] : [[-5.5,-57],[0,-54.8],[5.5,-57]], lip, 1.8);
+    if (!o.sad) line(g, [[-2.5,-52.8],[2.5,-52.8]], shade(skin,.82), 1.2);
+  } else {
+    const m = o.sad ? -55.5 : -56.5, c = o.sad ? 1.6 : -.4;
+    g.fillStyle = lip; g.beginPath(); g.moveTo(-5.5,m+c); g.quadraticCurveTo(-2.8,m-3.2,0,m-1.5); g.quadraticCurveTo(2.8,m-3.2,5.5,m+c); g.quadraticCurveTo(0,m+1,-5.5,m+c); g.fill();
+    g.fillStyle = shade(lip,1.12); g.beginPath(); g.moveTo(-5.5,m+c); g.quadraticCurveTo(0,m+1,5.5,m+c); g.quadraticCurveTo(2.5,m+4.2,0,m+4); g.quadraticCurveTo(-2.5,m+4.2,-5.5,m+c); g.fill();
+    oval(g, 1.2, m+2.2, 1.3, .7, '#ffffff66');
+  }
   if (L.freckles) for (const [fx,fy] of [[-11,-64],[-8,-63],[8,-63],[11,-64]]) circle(g,fx,fy,.7,shade(skin,.7));
   const beard = BEARDS[L.beard];
   if (beard === 'Tam sakal') { g.fillStyle = hair; g.beginPath(); g.moveTo(-16,-63); g.quadraticCurveTo(-14,-46,0,-47); g.quadraticCurveTo(14,-46,16,-63); g.quadraticCurveTo(8,-55,0,-60); g.quadraticCurveTo(-8,-55,-16,-63); g.fill(); line(g,[[-4,-56],[4,-56]],lip,1.8); }
@@ -160,12 +173,17 @@ function drawSim(g, L, x, y, s, o={}) {
   else if (style === 'Kazınmış') { g.globalAlpha = .55; g.beginPath(); g.ellipse(0,-72,17.4,15.5,0,Math.PI*1.03,Math.PI*1.97); g.fill(); g.globalAlpha = 1; }
   else if (style !== 'Kel') {
     g.beginPath(); g.moveTo(-18,-68); g.bezierCurveTo(-22,-96,22,-96,18,-68);
-    if (style === 'Küt') { g.lineTo(15,-78); g.quadraticCurveTo(0,-74,-15,-78); }
+    if (style === 'Küt') { g.lineTo(15,-79); g.quadraticCurveTo(0,-82,-15,-79); }
     else if (style === 'Yana taralı') { g.quadraticCurveTo(12,-84,-4,-84); g.quadraticCurveTo(-12,-80,-17,-74); }
     else if (style === 'Kısa') { g.quadraticCurveTo(10,-82,0,-81); g.quadraticCurveTo(-10,-82,-18,-68); }
     else { g.quadraticCurveTo(10,-72,2,-82); g.quadraticCurveTo(-8,-70,-18,-68); }
     g.fill();
     if (style === 'Yana taralı') { g.beginPath(); g.ellipse(-4,-86,14,6,-.2,0,7); g.fill(); }
+  }
+  // kaşlar: ortası kalın, uçları ince
+  for (const d of [-1,1]) {
+    const th = [1.3,2.1,3.2][L.brow];
+    g.fillStyle = shade(hair, .65); g.beginPath(); g.moveTo(d*3.2,-74.8); g.quadraticCurveTo(d*7,-78.8,d*11.8,-75.2); g.quadraticCurveTo(d*7,-78.8+th,d*3.2,-74.8+th*.8); g.fill();
   }
   const gl = GLASSES[L.glasses];
   if (gl !== 'Yok') {
