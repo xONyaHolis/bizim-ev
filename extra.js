@@ -29,6 +29,7 @@ function ensure() {
   G.wishes = G.wishes || {};
   G.sims.forEach((s,i) => s.nextB = s.nextB || day() + 5 + i*4);
   G.nextNY = G.nextNY || day() + 8;
+  G.news = G.news || [];
 }
 
 // ───── Duvar eşyaları ve fotoğraflar ─────
@@ -319,4 +320,31 @@ function shiftGame(s) {
   }
   document.getElementById('no').onclick = end;
   next();
+}
+
+// ───── Aile hayatı: haberler, hamilelik, bebeğin ilkleri, okul ─────
+const news = (title, text) => G.news.push([title, text]);
+function showNews() { const n = G.news.shift(); if (n) { celebrate(n[0], n[1]); save(); } }
+function schoolGo(s) {
+  s.school = true; s.schoolDay = day(); s.away = G.t + 180;
+  Object.assign(rt(s.id), {act:null, queue:[], path:[]});
+  toast(s.name + ' okula gitti 🎒');
+  if (G.sims[G.sel].away) { const i = G.sims.findIndex(x => !x.away && x.age !== 'baby'); if (i >= 0) G.sel = i; }
+}
+function lifeTick() {
+  const hour = G.t/60 % 24, p = G.preg;
+  if (p) {
+    const d = pregDay();
+    p.seen = p.seen || 0;
+    if (d >= 3 && p.seen < 3) { p.seen = 3; news('🦶 İlk tekme!', 'Karnında bir kıpırtı... Bebeğiniz size merhaba dedi.'); }
+    else if (d >= 6 && p.seen < 6) { p.seen = 6; p.g = Math.random() < .5 ? 'k' : 'e'; news('🩺 Doktor kontrolü', p.g === 'k' ? 'Bir kızınız olacak 🎀' : 'Bir oğlunuz olacak 💙'); }
+    else if (d >= 8 && p.seen < 8) { p.seen = 8; news('🧳 Yarın büyük gün', G.objects.some(o => o.k === 'crib') ? 'Beşik hazır, çanta kapıda. Bebek yarın geliyor!' : 'Bebek yarın geliyor! Beşik almayı unutma (Satın al → Yatak).'); }
+  }
+  for (const s of G.sims) {
+    if (s.age === 'baby') {
+      const d = day() - s.bornDay;
+      if (d >= 1 && !s.smiled) { s.smiled = true; news('😊 İlk gülücük', s.name + ' size bakıp gülümsedi.'); }
+      if (d >= 2 && !s.spoke) { s.spoke = true; news('🗣️ İlk kelimesi', s.name + (Math.random() < .5 ? ' "Anne" dedi!' : ' "Baba" dedi!')); }
+    } else if ((s.age === 'child' || s.age === 'teen') && !s.away && s.schoolDay !== day() && hour >= 8 && hour < 10) schoolGo(s);
+  }
 }
