@@ -53,6 +53,8 @@ const ACTS = {
   gift:A('Hediye paketi aç','🎁',10,{fun:20},{daily:'gift'}),
   warm:A('Şömine başında ısın','🔥',30,{energy:10,fun:18},{skill:['charisma',4]}),
   snowman:A('Kardan adamla oyna','⛄',20,{fun:26,hygiene:-4}),
+  makeup:A('Makyaj yap','💄',20,{fun:25,hygiene:10},{skill:['charisma',10]}),
+  cuddle:A('Ayıcığa sarıl','🧸',15,{fun:18,social:14,energy:5}),
   petfood:A('Mama koy','🥣',10,{},{cost:10,petfood:true}),
   swing:A('Salıncakta sallan','🎠',30,{fun:40}),
   bench:A('Bankta otur','🌳',30,{energy:10,fun:12},{pose:'sit'}),
@@ -104,6 +106,15 @@ const OBJECTS = {
   candy:O('Yılbaşı','Dev baston şeker',30,1,1,[],[],{art:'candy'}),
   petbed:O('Hayvan','Pati yatağı',50,1,1,[[.1,.1,0,.8,.8,.14,'#7a5539'],[.2,.2,.14,.6,.6,.06,'#f2c9a0']],[]),
   bowl:O('Hayvan','Mama kabı',20,1,1,[[.3,.3,0,.4,.4,.14,'#e8577a'],[.36,.36,.14,.28,.28,.03,'#8d5a2b']],['petfood']),
+  pinkbed:O('Pembe','Prenses yatağı',420,2,2,[...bed(2,'#ff7eb6',.65),[0,0,0,.1,.1,1.7,'#ffd3e2'],[1.9,0,0,.1,.1,1.7,'#ffd3e2'],[0,0,1.6,2,.5,.12,'#ff9ec4']],['sleep','nap','baby'],{seat:[1,.75,.5],cap:2,boost:1.2}),
+  pinksofa:O('Pembe','Pembe koltuk',240,2,1,sofa(2,'#ff7eb6'),['sit','nap'],{seat:[1,.62,.34],cap:2}),
+  vanity:O('Pembe','Makyaj masası',180,1,1,[...legs(1,1,.5,'#fff'),[.05,.15,.5,.9,.6,.1,'#ff9ec4'],[.2,.18,.6,.6,.06,.8,'#fff'],[.27,.24,.68,.46,.02,.64,'#cdeeff'],[.15,.55,.6,.1,.1,.2,'#c1121f'],[.7,.55,.6,.12,.12,.14,'#9b5de5']],['makeup','mirror']),
+  heartrug:O('Pembe','Kalpli halı',60,2,2,[[.1,.1,0,1.8,1.8,.02,'#ffd3e2'],[.4,.7,.02,.7,.7,.01,'#ff5c93'],[.7,.4,.02,.7,.7,.01,'#ff5c93'],[.7,.7,.03,.65,.65,.01,'#ff5c93']],['dance'],{flat:true}),
+  flowers:O('Pembe','Çiçek vazosu',30,1,1,[[.35,.35,0,.3,.3,.45,'#cdeeff']],['water'],{art:'flowers'}),
+  teddy:O('Pembe','Dev ayıcık',90,1,1,[],['cuddle'],{art:'teddy'}),
+  pinklamp:O('Pembe','Pembe lambader',55,1,1,[[.35,.35,0,.3,.3,.06,'#fff'],[.47,.47,.06,.06,.06,1.2,'#fff'],[.25,.25,1.2,.5,.5,.35,'#ff9ec4']],[]),
+  pinkcloset:O('Pembe','Pembe gardırop',160,1,1,[[.08,.1,0,.84,.55,1.6,'#ff9ec4'],[.48,.65,.1,.04,.02,1.4,'#c1566b'],[.38,.65,.8,.05,.03,.2,'#fff'],[.57,.65,.8,.05,.03,.2,'#fff']],['look']),
+  pinktree:O('Pembe','Pembe yılbaşı ağacı',120,1,1,[],['deco','admire'],{art:'pinktree'}),
   // yalnız mahallede
   ptree:O('-','Ağaç',0,1,1,[],[],{art:'ptree'}),
   swing:O('-','Salıncak',0,2,1,[[.1,.4,0,.1,.1,1.6,'#c1121f'],[1.8,.4,0,.1,.1,1.6,'#c1121f'],[.1,.4,1.6,1.8,.1,.1,'#c1121f'],[.75,.44,.5,.05,.03,1.1,'#666'],[1.2,.44,.5,.05,.03,1.1,'#666'],[.7,.3,.45,.6,.35,.08,'#f4b400']],['swing'],{seat:[1,.5,.5]}),
@@ -112,20 +123,24 @@ const OBJECTS = {
   cafebar:O('-','Kafe tezgâhı',0,3,1,[[0,.1,0,3,.8,.85,'#6e4a30'],[0,0,.85,3,1,.1,'#e6d3b3'],[.3,.3,.95,.4,.4,.45,'#c1121f'],[1.4,.4,.95,.3,.3,.2,'#fff'],[2.2,.4,.95,.5,.3,.3,'#f7c8d8']],['order']),
   cafetable:O('-','Kafe masası',0,1,1,[[.45,.45,0,.1,.1,.6,'#444'],[.15,.15,.6,.7,.7,.06,'#f1e6d2'],[.35,.35,.66,.12,.12,.16,'#fff']],['order'],{seat:[.5,1,.2]})
 };
-const SHOP_CATS = ['Yılbaşı','Yatak','Mutfak','Banyo','Salon','Hobi','Dekor','Hayvan','Yapı'];
+const SHOP_CATS = ['Yılbaşı','Pembe','Yatak','Mutfak','Banyo','Salon','Hobi','Dekor','Hayvan','Yapı'];
 const LOTS = {
   park:{n:9,floor:'#6fae5a',outdoor:true,name:'Park',objs:[['ptree',0,0],['ptree',3,0],['ptree',8,0],['ptree',0,4],['ptree',0,8],['fountain',3,3],['swing',6,1],['bench',1,2],['bench',5,7],['plant',8,8]]},
   cafe:{n:8,floor:'#d9b98c',wall:'#7d4f5c',name:'Kafe',objs:[['cafebar',1,0],['cafetable',1,3],['cafetable',4,3],['cafetable',2,5],['cafetable',5,5],['plant',0,0],['plant',7,0],['radio',7,3],['tree',6,0]]}
 };
-const WALLS = ['#e9d8c3','#c9dbe8','#d9c4e0','#cfe0c3','#f1b8b8','#8e3b46','#2f4a6b','#3f6b57'];
-const FLOORS = ['#b98a5e','#8d5f3d','#e6ddd0','#9fb2bd','#7b9c78','#c07a74','#5f6672'];
+const ROOM_FLOORS = {yatak:'#c99a76', mutfak:'#e6ddd0', salon:'#b98a5e', banyo:'#a9cfe0', hobi:'#a8c49a'};
+const ROOM_NAMES = {yatak:'Yatak odası', mutfak:'Mutfak', salon:'Salon', banyo:'Banyo', hobi:'Hobi odası'};
+const WALLS = ['#f3d9df','#ff9ec4','#e9d8c3','#c9dbe8','#d9c4e0','#cfe0c3','#f1b8b8','#8e3b46','#2f4a6b','#3f6b57'];
+const FLOORS = ['#f4a8c4','#ffd3e2','#c99a76','#a9cfe0','#a8c49a','#b98a5e','#8d5f3d','#e6ddd0','#9fb2bd','#7b9c78','#c07a74','#5f6672'];
 
 // ───── Yılbaşı süsleri ─────
 const ORNAMENTS = {
   red:['Kırmızı top',5,'ball','#e63946'], gold:['Altın top',5,'ball','#f4b400'], blue:['Mavi top',5,'ball','#3a86ff'], pink:['Pembe top',5,'ball','#ff7eb6'], silver:['Gümüş top',5,'ball','#dfe5ea'], purple:['Mor top',5,'ball','#9b5de5'],
   star:['Tepe yıldızı',20,'emoji','⭐'], angel:['Melek',20,'emoji','👼'], bell:['Çan',8,'emoji','🔔'], candy:['Baston şeker',8,'emoji','🍬'], sock:['Çorap',8,'emoji','🧦'], snow:['Kar tanesi',8,'emoji','❄️'],
   deer:['Geyik',10,'emoji','🦌'], santa:['Noel Baba',12,'emoji','🎅'], cookie:['Kurabiye',8,'emoji','🍪'], bow:['Kurdele',6,'emoji','🎀'], heart:['Kalp',10,'emoji','❤️'], gift:['Mini hediye',8,'emoji','🎁'],
-  light:['Işık',4,'light','#fff3a0'], lightc:['Renkli ışık',4,'light','rainbow']
+  rose:['Pembe pırıltı',6,'ball','#ff9ec4'], rgold:['Rose gold top',7,'ball','#e8a598'], pearl:['İnci top',7,'ball','#fff0f5'],
+  unicorn:['Tek boynuz',14,'emoji','🦄'], flamingo:['Flamingo',12,'emoji','🦩'], lolly:['Lolipop',8,'emoji','🍭'], flower:['Pembe çiçek',8,'emoji','🌸'], teddyo:['Ayıcık',10,'emoji','🧸'], crown:['Taç',15,'emoji','👑'], pheart:['Pembe kalp',10,'emoji','💗'], ring:['Yüzük',18,'emoji','💍'], butterfly:['Kelebek',9,'emoji','🦋'],
+  lightp:['Pembe ışık',4,'light','#ff7eb6'], light:['Işık',4,'light','#fff3a0'], lightc:['Renkli ışık',4,'light','rainbow']
 };
 
 // ───── İşler ─────
@@ -147,18 +162,29 @@ const NPCS = [
   {id:'can',name:'Can',look:{g:'e',skin:3,hair:6,hairColor:0,top:4,topColor:9,bottom:0,bottomColor:5},likes:'joke'},
   {id:'nur',name:'Nur Teyze',look:{g:'k',skin:2,hair:3,hairColor:7,top:1,topColor:4,bottom:3,bottomColor:9,glasses:2},likes:'chat'}
 ];
+// lines: sırayla söylenir (sen, karşıdaki, sen, ...)
+const S_ = (n,e,dur,rel,fx,lines,o={}) => Object.assign({n,e,dur,rel,fx,lines}, o);
 const SOCIAL = {
-  chat:{n:'Sohbet et',e:'💬',dur:30,rel:6,fx:{social:28,fun:8},say:['Bugün nasıldı?','Dün çok güzel bir dizi izledim!','Hava buz gibi, kar yağacak galiba.','Anlat bakalım, neler yapıyorsun?','Yılbaşı planın ne?']},
-  joke:{n:'Şaka yap',e:'😂',dur:20,rel:7,fx:{social:18,fun:22},say:['Kahkaha attırdın!','Bu espri çok kötüydü ama güldüm.','Haha, bunu bir daha anlat!','Karnıma ağrılar girdi!']},
-  praise:{n:'İltifat et',e:'🌸',dur:15,rel:8,fx:{social:15,fun:10},say:['Ayy çok tatlısın!','Beni utandırdın.','Sen de harikasın!','Günümü güzelleştirdin.']},
-  present:{n:'Hediye ver',e:'🎁',dur:15,rel:16,fx:{social:20,fun:15},cost:25,say:['Bana mı? Çok teşekkürler!','Tam istediğim şeydi!','Çok düşüncelisin.']},
-  hug:{n:'Sarıl',e:'🤗',dur:10,rel:7,fx:{social:30,fun:12},min:35,say:['Çok iyi geldi.','Sımsıkı!','İyi ki varsın.']},
-  kiss:{n:'Öp',e:'😘',dur:10,rel:8,fx:{social:30,fun:25},spouse:true,say:['Seni seviyorum ❤️','Bir tane daha!','Kalbim pır pır...']},
-  dance:{n:'Birlikte dans et',e:'💃',dur:30,rel:9,fx:{social:35,fun:35,energy:-8},spouse:true,say:['Ayağıma bastın ama olsun!','Bu bizim şarkımız!','Dünya dursun istiyorum.']},
-  movie:{n:'Film gecesi yap',e:'🍿',dur:90,rel:12,fx:{social:45,fun:50},spouse:true,say:['Yine uyuyakaldın!','Mısırın hepsini sen yedin!','En güzel akşam buydu.']},
-  play:{n:'Oyun oyna',e:'🧸',dur:30,rel:8,fx:{social:30,fun:35},kid:true,say:['Bir daha, bir daha!','Seni yendim!','En çok seninle eğleniyorum!']},
-  teach:{n:'Ders çalıştır',e:'📚',dur:45,rel:5,fx:{social:15,fun:-6},kid:true,teach:true,say:['Şimdi anladım!','Ben akıllıyım değil mi?','Bu soru kolaymış.']}
+  chat:S_('Sohbet et','💬',30,6,{social:28,fun:8},[['Bugün nasıldı?','Yorucuydu ama seni görünce geçti.','Gel anlat bana.','Önce bir kahve yapalım ☕'],['Yılbaşında ne yapalım?','Evde, battaniye altında.','Sıcak çikolata da olsun!','Anlaştık 🤝'],['Dün rüyamda seni gördüm.','Hayırdır, ne yapıyordum?','Son dilim pizzayı yiyordun.','Rüya değil o, plan 😌'],['Hava buz gibi.','Kar yağacak galiba.','Kardan adam yaparız!','Burnu senden olsun.']]),
+  joke:S_('Şaka yap','😂',20,7,{social:18,fun:22},[['Buzdolabı neden üşümez?','Neden?','İçi soğuk ama kalbi sıcak.','Bu çok kötüydü 😂'],['Diyete başladım.','Ne zaman?','Bir sonraki öğünden sonra.','Her zamanki gibi yani 🤣'],['Bir sır vereyim mi?','Ver bakalım.','Çoraplarının teki bende.','Hırsız! 😆']]),
+  praise:S_('İltifat et','🌸',15,8,{social:15,fun:10},[['Bugün harika görünüyorsun.','Ayy çok tatlısın!'],['Gülüşün çok güzel.','Beni utandırdın 🙈'],['Zevkin gerçekten süper.','Teşekkür ederim, sen de harikasın!']]),
+  present:S_('Hediye ver','🎁',15,16,{social:20,fun:15},[['Sana bir şey aldım.','Bana mı? Ne gerek vardı!','Görünce aklıma sen geldin.','Çok sevdim 🥰']],{cost:25}),
+  hug:S_('Sarıl','🤗',10,7,{social:30,fun:12},[['Gel buraya.','Sımsıkı sar beni.','Bırakmıyorum.','İyi ki varsın 🤍']],{min:35}),
+  kiss:S_('Öp','😘',10,8,{social:30,fun:25},[['Bir öpücük borcun var.','Faiziyle ödüyorum 😘','Bir tane daha alayım.','Sınır yok ❤️'],['Dudağında bir şey kalmış.','Ne kalmış?','Benim öpücüğüm.','Al o zaman 😚']],{spouse:true}),
+  dance:S_('Birlikte dans et','💃',30,9,{social:35,fun:35,energy:-8},[['Bu şarkı bizim.','Ayağıma basma ama!','Söz veremem 😅','Olsun, yaklaş.']],{spouse:true}),
+  movie:S_('Film gecesi yap','🍿',90,12,{social:45,fun:50},[['Hangi filmi açalım?','Sen seç, ben sana sarılayım.','Yine uyuyacaksın.','Omzunda uyumak serbest mi? 🥱']],{spouse:true}),
+  play:S_('Oyun oyna','🧸',30,8,{social:30,fun:35},[['Saklambaç oynayalım mı?','Evet! Ben saklanıyorum!','Bir, iki, üç...','Bulamazsın ki 🙈']],{kid:true}),
+  teach:S_('Ders çalıştır','📚',45,5,{social:15,fun:-6},[['İki kere üç?','Altı!','Aferin sana!','Dondurma hak ettim mi? 🍦']],{kid:true,teach:true})
 };
+// Yalnız eşler arası "İltifat et"
+const FLIRTY = [
+  ['O kazak sana çok yakışmış.','Teşekkür ederim 🥰','Çıkarınca daha da yakışır bence 😏','Terbiyesiz! ...Kapıyı kapat.'],
+  ['Bu akşam erken yatalım mı?','Uykun mu geldi?','Hiç gelmedi 😏','Hımm... ışığı sen kapat.'],
+  ['Arkanı dönünce aklım gidiyor.','Gözlerin nereye bakıyor senin?','Manzaraya 👀','Bakmak serbest, devamı akşama 😘'],
+  ['Duşta su tasarrufu yapalım diyorum.','Ne kadar çevrecisin 😏','Gezegen için her şey.','Havlular senden o zaman.'],
+  ['Dudakların suç unsuru.','Şikâyetçi misin?','Delili yakından incelemem lazım.','İnceleme uzun sürebilir 🔥'],
+  ['Yorgan çok geniş, üşüyorum.','Isıtıcı açayım mı?','Ben sıcaklığı senden alırım.','Bu gece uyku yok anlaşılan 😏']
+];
 
 // ───── Hedefler ─────
 const Q = (t,reward,test) => ({t,reward,test});
@@ -172,7 +198,7 @@ const QUESTS = [
   Q('Bir komşuyla arkadaş ol (ilişki 40)',120,G=>Object.values(G.rel).some(v=>v>=40)),
   Q('Eşinle bağınız 80 olsun',150,G=>G.love>=80),
   Q('Bir hayvan sahiplen',100,G=>G.pets.length>0),
-  Q('Evi büyüt',200,G=>G.size>8),
+  Q('Evi daha da büyüt',200,G=>G.size>12),
   Q('Bir bebek dünyaya getir',300,G=>G.stats.births>0),
   Q('İşte terfi al',250,G=>G.stats.promo>0),
   Q('Ağaca 30 süs as',250,G=>G.deco.length>=30),
