@@ -59,3 +59,6 @@ nav small{display:block;font-size:10px;white-space:nowrap}
 #treeCanvas{flex:1;min-height:0;touch-action:none;background:#12203a;border-radius:18px}
 #toast{position:fixed;left:12px;right:12px;top:calc(130px + env(safe-area-inset-top));background:#fff;color:#243b55;border-radius:16px;padding:10px;font-weight:700;font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:.3s;z-index:9}
 #toast.show{opacity:1}
+#fade{position:fixed;inset:0;background:#0b1126;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:42px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .6s;z-index:12}
+#fade.show{opacity:.96}
+.grid.four{grid-template-columns:repeat(4,1fr)}
