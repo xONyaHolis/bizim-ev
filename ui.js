@@ -115,7 +115,7 @@ function render() {
     const top = py - 88*(CHILD[s.age]||1) - 8, r = rt(s.id);
     const line_ = speech(s.id);
     if (line_) bubbles.push([px, top-6, line_]);
-    else if (r.act?.pose === 'lie' && r.act.started) bubbles.push([px+16, top+22, 'Zz']);
+    else if (r.act?.pose === 'lie' && r.act.started) bubbles.push([px+16, top+22, r.act.love ? '💕' : 'Zz']);
     if (s.id === sel.id) { const by = top - 10 + Math.sin(now*4)*3; poly(cx, [[px,by-9],[px+7,by],[px,by+9],[px-7,by]], mood(s)>60?'#4ee06a':mood(s)>35?'#ffd166':'#ff5a5a'); }
     if (r.act?.started && r.act.dur) progress(px, py+5, r.act.done/r.act.dur);
   };
@@ -438,7 +438,7 @@ function drawSheet() {
       <button class="go" data-party="ny">🎆 Yılbaşını kutla</button>
       <button class="go" data-auto="1">🤖 Karakterler kendi başına davransın: ${G.auto?'Açık':'Kapalı'}</button>
       <button class="go" data-me="1">👤 Seçili karakter</button>
-      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• ◎ düğmesi: karaktere yaklaş / tüm evi gör.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar.<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
+      <div class="item"><b>Nasıl oynanır?</b><br>• Eşyaya dokun: yapılacak işi seç.<br>• Yere dokun: oraya yürü.<br>• Kişiye ya da hayvana dokun: etkileşim.<br>• Parmakla kaydır, iki parmakla yakınlaştır.<br>• ◎ düğmesi: karaktere yaklaş / tüm evi gör.<br>• Üstteki yüzlerden karakter değiştir.<br>• Para: İş sekmesi, resim, bilgisayar ve hedefler.<br>• Bebek: eşine veya yatağa dokunup "Bebek yap". Bebek 9 gün sonra doğar. Bebeğe dokununca bakım menüsü açılır.<br>• Eşine dokun → "Derin sohbet".<br>• Süs almak için sağdaki 🎄 düğmesine dokun.</div>
       <div class="item"><b>Telefona kur</b><br>iPhone: Safari'de Paylaş → "Ana Ekrana Ekle".<br>Android: Chrome menüsü → "Uygulamayı yükle".<br>Sonrasında internetsiz de açılır.</div>
       <button class="go" style="background:#8e3b46" data-reset="1">🗑️ Oyunu sıfırla</button>`;
   }
@@ -460,7 +460,7 @@ $('sheetBody').onclick = e => {
   else if (d.floor) { if (d.floor !== G.floors[buildRoom] && pay(40)) G.floors[buildRoom] = d.floor; }
   else if (d.expand) { if (pay(+d.expand)) { G.size += 2; travel('home'); fitCamera(); toast('Evin büyüdü! 🏡'); } }
   else if (d.job !== undefined) { s.job = d.job ? {id:d.job, level:0, xp:0, lastDay:-1} : null; }
-  else if (d.school) { s.away = G.t + 300; Object.assign(rt(s.id), {act:null,queue:[],path:[]}); s.skills.logic = Math.min(1000, s.skills.logic+40); closeSheet(); }
+  else if (d.school) { if (s.schoolDay === day()) return toast('Bugün okula gitti, yarın yine 🎒'); schoolGo(s); closeSheet(); }
   else if (d.work) { closeSheet(); if (d.work === 'go') goWork(s); else openScreen('shift', s); return; }
   else if (d.go) { travel(d.go); return closeSheet(); }
   else if (d.pt) petForm.type = d.pt;
