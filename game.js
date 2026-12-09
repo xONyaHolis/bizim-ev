@@ -11,7 +11,7 @@ let uid = Date.now() % 1e6;
 function newGame(sims) {
   G = {v:3, money:400, t:1440+8*60, speed:1, size:18, wall:'#f3d9df', floors:{...ROOM_FLOORS}, loc:'home', sims, couple:sims.slice(0,2).map(s=>s.id), sel:0, love:60,
     objects:startObjects(), rel:{}, pets:[], deco:[], quest:0, auto:true, preg:null, stats:{}, billDay:7, daily:{}};
-  save();
+  ensure(); save();
 }
 function startObjects() {
   return [['bed2',0,0],['wardrobe',5,0],['fridge',11,0],['stove',12,0],['counter',13,0],['table',12,3],['toilet',0,7],['sink',3,7],['shower',0,10],['sofa',11,11],['tv',11,14],['plant',17,7],['plant',0,12]]
@@ -64,13 +64,14 @@ function newSim(name, look, trait, age='adult') {
 }
 function save() { if (G) try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.sims && d.sims.length) { G = d; uid = Math.max(uid, ...d.sims.map(s=>s.id), ...d.objects.map(o=>o.id)) + 1; migrate(); save(); return true; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.sims && d.sims.length) { G = d; uid = Math.max(uid, ...d.sims.map(s=>s.id), ...d.objects.map(o=>o.id)) + 1; migrate(); ensure(); save(); return true; } } catch (e) {}
   return false;
 }
 
 // ───── Mekân ─────
 const home = () => G.loc === 'home';
-const lot = () => home() ? {n:G.size, floor:G.floors.salon, wall:G.wall, objs:G.objects} : {...LOTS[G.loc], objs:LOTS[G.loc].objs.map(([k,x,y],i) => ({id:-1-i,k,x,y,r:0}))};
+const editable = () => G.loc === 'home' || G.loc === 'garden';
+const lot = () => G.loc === 'garden' ? {n:LOTS.garden.n, floor:'#6fae5a', outdoor:true, objs:G.garden} : home() ? {n:G.size, floor:G.floors.salon, wall:G.wall, objs:G.objects} : {...LOTS[G.loc], objs:LOTS[G.loc].objs.map(([k,x,y],i) => ({id:-1-i,k,x,y,r:0}))};
 const dim = o => { const d = OBJECTS[o.k]; return o.r ? [d.d,d.w] : [d.w,d.d]; };
 const objById = id => lot().objs.find(o => o.id === id);
 function blockedGrid(skip) {
@@ -168,6 +169,7 @@ function startTask(s, r) {
     const o = objById(t.obj); if (!o) return fail('Eşya artık yok');
     const a = ACTS[t.a];
     if (a.cost && G.money < a.cost) return fail('Yeterli paran yok');
+    if (a.harvest && o.ready > G.t) return fail('Henüz büyümedi, yarın tekrar bak 🌱');
     if (a.daily && G.daily[a.daily] === day()) return fail('Bugün bunu zaten yaptın, yarın tekrar gel');
     const cap = OBJECTS[o.k].cap || 1;
     if (a.pose && walkers().filter(p => p.id!==s.id && rt(p.id).act?.obj === o.id && rt(p.id).act.started).length >= cap) return fail('Orası dolu');
@@ -219,12 +221,14 @@ function finish(s, r) {
   if (t.type === 'obj') {
     const a = ACTS[t.a]; stat(t.a);
     if (a.skill) addSkill(s, ...a.skill);
+    if (a.harvest) { const o = objById(t.obj); if (o) o.ready = G.t + 1440; G.money += a.harvest; toast(`Hasat satıldı: +${a.harvest}💰 🌷`); sfx('coin'); }
     if (a.earn) { const v = Math.round(a.earn[0] * (1 + level(s,a.earn[1])*.35)); G.money += v; toast(`${s.name} ${v} 💰 kazandı`); }
     if (a.feast) { walkers().forEach(p => { p.needs.hunger = 100; p.needs.social = clamp(p.needs.social+30); say(p.id,'😋'); }); G.love = clamp(G.love+4); toast('Aile sofrası harikaydı!'); }
     if (a.baby) tryBaby(s);
     if (t.a === 'gift') { const v = 10 + (Math.random()*50|0); G.money += v; toast(`Pakedin içinden ${v} 💰 çıktı!`); }
     if (t.a === 'fountain') toast(rnd(['Dileğin gökyüzüne uçtu ✨','Güzel şeyler yolda 🍀','Aşk kapıda ❤️']));
   } else if (t.type === 'social') {
+    stat(t.a); if (t.a === 'kiss' || t.a === 'hug') sfx('love');
     const a = SOCIAL[t.a], fam = G.sims.find(m => m.id === t.who), npc = visitors.find(v => v.id === t.who);
     let gain = a.rel * (1 + level(s,'charisma')*.12) * (s.trait === 'Sosyal' ? 1.25 : 1);
     if (fam) {
@@ -387,6 +391,7 @@ function tick(dt) {
     else tickPerson(s, dt * Math.min(mult,6)/Math.max(1,Math.min(G.speed,3)) , mins);
     if (s.grow && G.t >= s.grow) growUp(s);
   }
+  maybeMorning();
   for (const p of G.pets) {
     p.hunger = clamp(p.hunger - mins/60*2.5); p.love = clamp(p.love - mins/60*.5);
     if (home()) wander(pets[p.id] || (pets[p.id] = {x:1,y:1,path:[]}), dt, 2.2, 6);
@@ -396,7 +401,7 @@ function tick(dt) {
   if (visitors.some(v => v.until && v.until < G.t)) { toast('Misafirin evine döndü 👋'); visitors = visitors.filter(v => !v.until || v.until >= G.t); }
   if (G.preg && G.t >= G.preg.due) birth();
   if (day() !== oldDay) newDay();
-  if ((questTimer += dt) > 1) { questTimer = 0; checkQuest(); }
+  if ((questTimer += dt) > 1) { questTimer = 0; checkQuest(); wishTick(); checkDates(); }
   if ((saveTimer += dt) > 5) { saveTimer = 0; save(); }
 }
 function newDay() {
@@ -408,7 +413,7 @@ function newDay() {
 }
 function checkQuest() {
   const q = QUESTS[G.quest];
-  if (q && q.test(G)) { G.quest++; G.money += q.reward; toast(`🎯 Hedef tamam: ${q.t}  (+${q.reward} 💰)`); save(); }
+  if (q && q.test(G)) { G.quest++; G.money += q.reward; toast(`🎯 Hedef tamam: ${q.t}  (+${q.reward} 💰)`); sfx('win'); save(); }
 }
 function growUp(s) {
   if (s.age === 'baby') { s.age = 'child'; s.grow = G.t + 1440*6; toast(`🎂 ${s.name} büyüdü, artık çocuk!`); if (home()) { const r = rt(s.id); [r.x,r.y] = freeTile(); } }
@@ -446,8 +451,8 @@ const makeVisitor = (def, until) => { const [x,y] = freeTile(); return {id:'npc_
 function travel(loc) {
   if (G.loc === loc) return;
   G.loc = loc; visitors = [];
-  if (loc !== 'home') visitors = [...NPCS].sort(() => Math.random()-.5).slice(0,3).map(d => makeVisitor(d));
-  if (loc === 'park') G.stats.park = (G.stats.park||0)+1;
+  if (loc === 'park' || loc === 'cafe') visitors = [...NPCS].sort(() => Math.random()-.5).slice(0,3).map(d => makeVisitor(d));
+  if (loc === 'park' || loc === 'cafe') G.stats[loc] = (G.stats[loc]||0)+1;
   G.t += 30; placeSims(); fitCamera(); save();
 }
 function invite(def) {
