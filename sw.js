@@ -1,5 +1,5 @@
 // Çevrimdışı: tüm dosyaları kurulumda önbelleğe al. Dosya değişince sürümü artır.
-const CACHE = 'bizim-ev-v2';
+const CACHE = 'bizim-ev-v3';
 const FILES = ['./', 'index.html', 'style.css', 'data.js', 'draw.js', 'game.js', 'ui.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache:'reload'})))).then(() => self.skipWaiting())
